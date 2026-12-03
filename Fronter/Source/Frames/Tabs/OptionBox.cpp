@@ -15,14 +15,14 @@ OptionBox::OptionBox(wxWindow* parent, const std::string& theName, const std::sh
 
 void OptionBox::initializeOption()
 {
-	SetMinSize(wxSize(280, 250));
+	SetMinSize(wxSize(280, 150));
 
 	auto* boxSizer = new wxBoxSizer(wxHORIZONTAL);
 	SetSizer(boxSizer);
 	SetBackgroundColour(Theme::GetThemedColour(wxColour(240, 240, 240), wxColour(50, 50, 50)));
 
 	auto* boxHolder = new wxWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_SIMPLE | wxEXPAND);
-	boxHolder->SetMinSize(wxSize(270, 240));
+	boxHolder->SetMinSize(wxSize(270, 140));
 
 	boxSizer->Add(boxHolder, wxSizerFlags(1).Border(wxALL, 5));
 	auto* flexGridSizer = new wxFlexGridSizer(1, 3, 3);
@@ -144,9 +144,12 @@ void OptionBox::initializeOption()
 		}
 	}
 
-	// Widen the box to fit its longest entry. A control's size right after creation is not its final size on GTK,
+	// Fit the box to its content: wide enough for the longest entry, tall enough for every entry but no taller,
+	// so a row of short options stays compact. A control's size right after creation is not its final size on GTK,
 	// so ask the sizer instead, and count the holder's own border and margin, otherwise long labels get clipped.
-	const auto contentWidth = flexGridSizer->CalcMin().GetWidth() + 2 * 5 + 2;
-	SetMinSize(wxSize(std::max(contentWidth, GetMinWidth()), GetMinHeight()));
+	const auto content = flexGridSizer->CalcMin();
+	const auto contentWidth = content.GetWidth() + 2 * 5 + 2;
+	const auto contentHeight = content.GetHeight() + 2 * 5 + 2;
+	SetMinSize(wxSize(std::max(contentWidth, GetMinWidth()), std::max(contentHeight, GetMinHeight())));
 	boxHolder->Layout();
 }
