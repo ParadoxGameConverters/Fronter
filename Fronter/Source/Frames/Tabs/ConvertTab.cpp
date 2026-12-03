@@ -242,8 +242,8 @@ void ConvertTab::finish()
 
 void ConvertTab::setProgress(const int progress)
 {
-	// Scale goes to 109: converter reports up to 100, the rest is mod copying.
+	// Scale goes to 109: converter reports up to 100, the last 9 are for mod copying, and the label shows it too.
 	const auto clampedProgress = std::clamp(progress, 0, gauge->GetRange());
 	gauge->SetValue(clampedProgress);
-	gaugeCounter->SetLabel(std::to_string(std::min(clampedProgress, 100)) + "%");
+	gaugeCounter->SetLabel(std::to_string(clampedProgress) + "%");
 }
