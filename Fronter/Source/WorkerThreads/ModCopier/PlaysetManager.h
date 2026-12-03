@@ -1,6 +1,7 @@
 #ifndef PLAYSET_MANAGER_H
 #define PLAYSET_MANAGER_H
 #include "ModInstaller.h"
+#include <cstdint>
 #include <filesystem>
 #include <string>
 
@@ -19,7 +20,7 @@ bool registerPlayset(const std::filesystem::path& dbPath, const std::string& pla
 [[nodiscard]] std::string generateUUID();
 
 // Launcher stores timestamps as milliseconds since epoch.
-[[nodiscard]] long long currentTimeInMilliseconds();
+[[nodiscard]] int64_t currentTimeInMilliseconds(); // int64_t, not long long: SQLite::bind has no long long overload on Linux
 } // namespace PlaysetManager
 
 #endif // PLAYSET_MANAGER_H

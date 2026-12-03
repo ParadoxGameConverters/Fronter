@@ -163,7 +163,7 @@ std::string PlaysetManager::generateUUID()
 	return uuid.str();
 }
 
-long long PlaysetManager::currentTimeInMilliseconds()
+int64_t PlaysetManager::currentTimeInMilliseconds()
 {
 	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 }
