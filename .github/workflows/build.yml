@@ -9,7 +9,8 @@ jobs:
   build_windows_foreign:
     name: Build Windows foreign
     if: github.repository_owner != 'ParadoxGameConverters'
-    runs-on: windows-latest
+    # windows-latest now ships Visual Studio 2026, which has no v143 toolset; the projects target v143 (VS 2022).
+    runs-on: windows-2022
 
     steps:
     - uses: actions/checkout@v7
@@ -18,8 +19,10 @@ jobs:
 
     - name: "Build solution"
       run: |
-       cd "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\"
-       .\MSBuild.exe -m -p:Configuration=Release $Env:GITHUB_WORKSPACE\Fronter.sln
+       # Ask vswhere for MSBuild instead of assuming a Visual Studio edition and path.
+       $msbuild = & "${Env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+       if (-not $msbuild) { Write-Error "MSBuild not found on this runner"; exit 1 }
+       & $msbuild -m -p:Configuration=Release -p:Platform=x64 $Env:GITHUB_WORKSPACE\Fronter.sln
 
     - name: "Run tests"
       run: |
