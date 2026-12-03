@@ -1,4 +1,5 @@
 #include "CheckBoxOption.h"
+#include "../FronterParseHelpers.h"
 #include "CommonRegexes.h"
 #include "Log.h"
 #include "ParserHelpers.h"
@@ -26,7 +27,7 @@ void CheckBoxOption::registerKeys()
 	});
 	registerKeyword("default", [this](std::istream& theStream) {
 		const commonItems::singleString defaultStr(theStream);
-		defaulted = defaultStr.getString() == "true";
+		defaulted = isTrue(defaultStr.getString());
 		if (defaulted)
 			value = true;
 	});

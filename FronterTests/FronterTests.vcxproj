@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>16.0</VCProjectVersion>
+    <ProjectGuid>{6EA42BCC-3D8D-4265-B643-5690FC85D240}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>FronterTests</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>$(SolutionDir)$(Configuration)-Tests\</OutDir>
+    <IntDir>$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <PrecompiledHeader>
+      </PrecompiledHeader>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_SILENCE_ALL_CXX20_DEPRECATION_WARNINGS;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <LanguageStandard>stdcpplatest</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)..\Fronter\Source;$(ProjectDir)..\external\commonItems;$(ProjectDir)..\external\commonItems\external\json\single_include;$(ProjectDir)..\external\commonItems\external\googletest\googletest;$(ProjectDir)..\external\commonItems\external\googletest\googletest\include;$(ProjectDir)..\external\commonItems\external\googletest\googlemock;$(ProjectDir)..\external\commonItems\external\googletest\googlemock\include;$(ProjectDir)..\external\SQLiteCpp\include;$(ProjectDir)..\external\SQLiteCpp\sqlite3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalLibraryDirectories>$(SolutionDir)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>CommonItems.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\external\commonItems\external\googletest\googlemock\src\gmock-all.cc" />
+    <ClCompile Include="..\external\commonItems\external\googletest\googletest\src\gtest-all.cc" />
+    <ClCompile Include="..\external\commonItems\external\googletest\googletest\src\gtest_main.cc" />
+    <ClCompile Include="..\external\SQLiteCpp\sqlite3\sqlite3.c" />
+    <ClCompile Include="..\external\SQLiteCpp\src\Backup.cpp" />
+    <ClCompile Include="..\external\SQLiteCpp\src\Column.cpp" />
+    <ClCompile Include="..\external\SQLiteCpp\src\Database.cpp" />
+    <ClCompile Include="..\external\SQLiteCpp\src\Exception.cpp" />
+    <ClCompile Include="..\external\SQLiteCpp\src\Savepoint.cpp" />
+    <ClCompile Include="..\external\SQLiteCpp\src\Statement.cpp" />
+    <ClCompile Include="..\external\SQLiteCpp\src\Transaction.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\Configuration.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\FronterMod.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\PathFinder.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\RequiredFile.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\RequiredFolder.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\Options\CheckBoxOption.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\Options\CheckBoxSelector.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\Options\Option.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\Options\RadioOption.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\Options\RadioSelector.cpp" />
+    <ClCompile Include="..\Fronter\Source\Configuration\Options\TextSelector.cpp" />
+    <ClCompile Include="..\Fronter\Source\UpdateChecker\UpdateInfo.cpp" />
+    <ClCompile Include="..\Fronter\Source\Utils\SliceMessage.cpp" />
+    <ClCompile Include="..\Fronter\Source\Utils\Localization\Localization.cpp" />
+    <ClCompile Include="..\Fronter\Source\WorkerThreads\ConverterLauncher\LaunchCommand.cpp" />
+    <ClCompile Include="..\Fronter\Source\WorkerThreads\LogWatcher\LogTail.cpp" />
+    <ClCompile Include="..\Fronter\Source\WorkerThreads\ModCopier\ModInstaller.cpp" />
+    <ClCompile Include="..\Fronter\Source\WorkerThreads\ModCopier\PlaysetManager.cpp" />
+    <ClCompile Include="ConfigurationTests\ConfigurationTests.cpp" />
+    <ClCompile Include="ConfigurationTests\PathFinderTests.cpp" />
+    <ClCompile Include="UpdateCheckerTests\UpdateInfoTests.cpp" />
+    <ClCompile Include="UtilsTests\LocalizationTests.cpp" />
+    <ClCompile Include="UtilsTests\SliceMessageTests.cpp" />
+    <ClCompile Include="WorkerThreadsTests\LaunchCommandTests.cpp" />
+    <ClCompile Include="WorkerThreadsTests\LogTailTests.cpp" />
+    <ClCompile Include="WorkerThreadsTests\ModInstallerTests.cpp" />
+    <ClCompile Include="WorkerThreadsTests\PlaysetManagerTests.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="TestHelpers.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

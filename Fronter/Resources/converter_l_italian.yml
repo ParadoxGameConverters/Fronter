@@ -36,3 +36,5 @@ l_italian:
  LOGLEVEL1: "Avvertenza"
  LOGLEVEL2: "Info"
  LOGLEVEL3: "Debug"
+ CONVERTINPROGRESSTITLE: "Conversione in corso"
+ CONVERTINPROGRESSBODY: "Il convertitore è ancora in esecuzione. Se esci ora, la conversione resterà incompleta.\n\nUscire comunque?"

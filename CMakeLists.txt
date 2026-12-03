@@ -59,3 +59,34 @@ target_link_libraries(ConverterFrontend commonLib sqlite3 ${wxWidgets_LIBRARIES}
 
 add_custom_command(TARGET ConverterFrontend POST_BUILD WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} COMMAND chmod u+x ./Copy_Files.sh)
 add_custom_command(TARGET ConverterFrontend POST_BUILD WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} COMMAND ./Copy_Files.sh)
+
+# FronterTests: everything that doesn't need wxWidgets, tested with googletest. Not part of the default build:
+# cmake --build --preset build-x64-release-linux --target FronterTests && cd Release && ./FronterTests
+file(GLOB TEST_SOURCES "${CMAKE_SOURCE_DIR}/FronterTests/*/*.cpp")
+set(TESTED_SOURCES
+	${CONFIGURATION_SOURCES}
+	${CONFIGURATION_OPTIONS_SOURCES}
+	${UTILS_SOURCES}
+	${UTILS_LOCALIZATION_SOURCES}
+	"${PROJECT_SOURCE_DIR}/UpdateChecker/UpdateInfo.cpp"
+	"${PROJECT_SOURCE_DIR}/WorkerThreads/ConverterLauncher/LaunchCommand.cpp"
+	"${PROJECT_SOURCE_DIR}/WorkerThreads/LogWatcher/LogTail.cpp"
+	"${PROJECT_SOURCE_DIR}/WorkerThreads/ModCopier/ModInstaller.cpp"
+	"${PROJECT_SOURCE_DIR}/WorkerThreads/ModCopier/PlaysetManager.cpp"
+)
+add_executable(FronterTests EXCLUDE_FROM_ALL
+	${TEST_SOURCES}
+	${TESTED_SOURCES}
+	${SQLITE_SOURCES}
+	"${CMAKE_SOURCE_DIR}/external/commonItems/external/googletest/googletest/src/gtest-all.cc"
+	"${CMAKE_SOURCE_DIR}/external/commonItems/external/googletest/googletest/src/gtest_main.cc"
+	"${CMAKE_SOURCE_DIR}/external/commonItems/external/googletest/googlemock/src/gmock-all.cc"
+)
+target_include_directories(FronterTests PRIVATE
+	"${CMAKE_SOURCE_DIR}/FronterTests"
+	"${CMAKE_SOURCE_DIR}/external/commonItems/external/googletest/googletest"
+	"${CMAKE_SOURCE_DIR}/external/commonItems/external/googletest/googletest/include"
+	"${CMAKE_SOURCE_DIR}/external/commonItems/external/googletest/googlemock"
+	"${CMAKE_SOURCE_DIR}/external/commonItems/external/googletest/googlemock/include"
+)
+target_link_libraries(FronterTests commonLib sqlite3 pthread)

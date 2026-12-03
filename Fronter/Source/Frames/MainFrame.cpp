@@ -13,6 +13,7 @@ MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& si
 {
 	Bind(wxEVT_MENU, &MainFrame::OnCheckForUpdates, this, wxID_REFRESH);
 	Bind(wxEVT_MENU, &MainFrame::OnExit, this, wxID_EXIT);
+	Bind(wxEVT_CLOSE_WINDOW, &MainFrame::OnClose, this);
 	Bind(wxEVT_MENU, &MainFrame::OnAbout, this, wxID_ABOUT);
 	Bind(wxEVT_MENU, &MainFrame::OnSupportUs, this, wxID_NETWORK);
 	Bind(wxEVT_PROGRESSMESSAGE, &MainFrame::OnProgressMessage, this);
@@ -90,7 +91,7 @@ void MainFrame::onResize(wxSizeEvent& event)
 	event.Skip();
 }
 
-void MainFrame::initSecondTail(const std::string& tailSource) const
+void MainFrame::initSecondTail(const std::filesystem::path& tailSource) const
 {
 	logWindow->initializeSecondTail(tailSource);
 }
@@ -105,6 +106,22 @@ void MainFrame::OnExit(wxCommandEvent& WXUNUSED(event))
 	Close(true);
 }
 
+void MainFrame::OnClose(wxCloseEvent& event)
+{
+	// Closing mid-conversion would leave the converter running headless, or a half-copied mod behind.
+	if (event.CanVeto() && convertTab && convertTab->isBusy())
+	{
+		if (wxMessageBox(tr("CONVERTINPROGRESSBODY"), tr("CONVERTINPROGRESSTITLE"), wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this) != wxYES)
+		{
+			event.Veto();
+			return;
+		}
+	}
+	if (logWindow)
+		logWindow->stopTails();
+	event.Skip(); // default handler destroys the frame.
+}
+
 void MainFrame::OnAbout(wxCommandEvent& WXUNUSED(event))
 {
 	wxMessageBox(tr("ABOUTBODY"), tr("ABOUTTITLE"), wxOK | wxICON_INFORMATION);
@@ -117,38 +134,41 @@ void MainFrame::OnSupportUs(wxCommandEvent& WXUNUSED(event))
 
 void MainFrame::OnCheckForUpdates(wxCommandEvent& WXUNUSED(event))
 {
-	const auto& converterFolder = configuration->getConverterFolder();
+	checkForUpdates(false);
+}
 
-	if (converterFolder.empty())
-		return;
-
+void MainFrame::checkForUpdates(const bool quietIfNone)
+{
+	wxBusyCursor busy;
 	if (isUpdateAvailable("commit_id.txt", configuration->getPagesCommitIdUrl()))
 	{
 		const auto info = getLatestReleaseInfo(configuration->getName());
 		const auto msgBody = getUpdateMessageBody(tr("NEWVERSIONBODY"), info);
-		if (wxMessageBox(msgBody, tr("NEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION) == wxYES)
+		if (wxMessageBox(msgBody, tr("NEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION, this) == wxYES)
 		{
 			if (info.zipURL)
-			{
 				wxLaunchDefaultBrowser(*info.zipURL);
-			}
 			else
-			{
-				wxLaunchDefaultBrowser(configuration->getConverterReleaseForumThread());
-				wxLaunchDefaultBrowser(configuration->getLatestGitHubConverterReleaseUrl());
-			}
+				openReleasePages();
 		}
 	}
-	else if (wxMessageBox(tr("NONEWVERSIONBODY"), tr("NONEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION) == wxYES)
+	else if (!quietIfNone && wxMessageBox(tr("NONEWVERSIONBODY"), tr("NONEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION, this) == wxYES)
 	{
-		wxLaunchDefaultBrowser(configuration->getConverterReleaseForumThread());
-		wxLaunchDefaultBrowser(configuration->getLatestGitHubConverterReleaseUrl());
+		openReleasePages();
 	}
+}
+
+void MainFrame::openReleasePages() const
+{
+	if (!configuration->getConverterReleaseForumThread().empty())
+		wxLaunchDefaultBrowser(configuration->getConverterReleaseForumThread());
+	if (!configuration->getLatestGitHubConverterReleaseUrl().empty())
+		wxLaunchDefaultBrowser(configuration->getLatestGitHubConverterReleaseUrl());
 }
 
 void MainFrame::OnLanguageChange(wxCommandEvent& event)
 {
-	localization->saveLanguage(event.GetId());
+	localization->saveLanguage(event.GetId() - languageMenuBaseID);
 	wxMessageBox(tr("LANGUAGESAVEDBODY"), tr("LANGUAGESAVED"), wxOK | wxICON_INFORMATION);
 }
 

@@ -19,10 +19,12 @@ class LogWindow final: public wxWindow
 {
   public:
 	LogWindow(wxWindow* parent, std::shared_ptr<Localization> theLocalization);
+	~LogWindow() override;
 
 	void initializeTail();
-	void initializeSecondTail(const std::string& tailSource);
-	void terminateSecondTail() const;
+	void initializeSecondTail(const std::filesystem::path& tailSource);
+	void terminateSecondTail();
+	void stopTails();
 	void OnTailPush(LogMessageEvent& event);
 	void setLogLevel(int level);
 	void blankLog();
@@ -31,14 +33,14 @@ class LogWindow final: public wxWindow
 	void eatClick(wxGridEvent& event);
 	void OnSize(wxSizeEvent& event);
 
-	LogWatcher* logWatcher = nullptr;
-	LogWatcher* logWatcher2 = nullptr;
+	static void stopTail(LogWatcher*& watcher);
+
+	LogWatcher* logWatcher = nullptr;  // Our own log.txt, feeds the grid.
+	LogWatcher* logWatcher2 = nullptr; // Converter's log.txt, copied into ours while the converter runs.
 	int logCounter = 0;
 	wxGrid* theGrid = nullptr;
-	std::vector<wxStaticText*> logArray;
 	std::shared_ptr<Localization> localization;
 	int logLevel = 1; // Defaults to warning.
-	int maxMessageLength = 0;
 
   protected:
 	wxEvtHandler* m_pParent;

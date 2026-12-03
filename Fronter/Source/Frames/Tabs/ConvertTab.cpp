@@ -1,7 +1,9 @@
 #include "ConvertTab.h"
+#include "../../Utils/PathString.h"
 #include "../../Utils/Theme.h"
 #include "../MainFrame.h"
 #include "OSCompatibilityLayer.h"
+#include <algorithm>
 #include <fstream>
 #include <ranges>
 #include <wx/wrapsizer.h>
@@ -113,7 +115,7 @@ void ConvertTab::initializeConvert()
 		convertButton->SetBackgroundColour(wxColour(60, 60, 60));
 		convertButton->SetForegroundColour(wxColour(220, 220, 220));
 	}
-	convertButton->Connect(wxEVT_COMMAND_BUTTON_CLICKED, (wxEventFunction)&ConvertTab::onConvertStarted, nullptr, this);
+	convertButton->Bind(wxEVT_BUTTON, &ConvertTab::onConvertStarted, this);
 
 	convertSizer->AddStretchSpacer(0);
 	convertSizer->Add(convertButton, wxSizerFlags(1).Top().CenterHorizontal());
@@ -126,33 +128,41 @@ void ConvertTab::initializeConvert()
 
 void ConvertTab::onConvertStarted(wxCommandEvent& WXUNUSED(event))
 {
-	configuration->clearSecondLog();
+	if (busy)
+		return;
+
 	wxCommandEvent evt(wxEVT_BLANKLOG);
 	m_pParent->AddPendingEvent(evt);
+	setProgress(0);
 
+	// Reset statuses
+	statusSave->SetLabel(tr("CONVERTSTATUSPRE"));
+	statusConvert->SetLabel(tr("CONVERTSTATUSPRE"));
+	statusCopy->SetLabel(tr("CONVERTSTATUSPRE"));
+
+	auto pathsOK = true;
 	for (const auto& folder: configuration->getRequiredFolders() | std::views::values)
 	{
 		if (folder->isMandatory() && !commonItems::DoesFolderExist(folder->getValue()))
 		{
-			Log(LogLevel::Error) << "Launching converter failed - mandatory folder " << folder->getName() << " at " << folder->getValue().string()
+			Log(LogLevel::Error) << "Launching converter failed - mandatory folder " << folder->getName() << " at " << pathToUTF8(folder->getValue())
 										<< " not found.";
-			return;
+			pathsOK = false;
 		}
 	}
 	for (const auto& file: configuration->getRequiredFiles() | std::views::values)
 	{
 		if (file->isMandatory() && !commonItems::DoesFileExist(file->getValue()))
 		{
-			Log(LogLevel::Error) << "Launching converter failed - mandatory file " << file->getName() << " at " << file->getValue().string() << " not found.";
-			return;
+			Log(LogLevel::Error) << "Launching converter failed - mandatory file " << file->getName() << " at " << pathToUTF8(file->getValue()) << " not found.";
+			pathsOK = false;
 		}
 	}
+	if (!pathsOK)
+		return;
 
+	busy = true;
 	convertButton->Disable();
-	// Reset statuses
-	statusSave->SetLabel(tr("CONVERTSTATUSPRE"));
-	statusConvert->SetLabel(tr("CONVERTSTATUSPRE"));
-	statusCopy->SetLabel(tr("CONVERTSTATUSPRE"));
 
 	statusSave->SetLabel(tr("CONVERTSTATUSIN"));
 	if (configuration->exportConfiguration())
@@ -160,20 +170,29 @@ void ConvertTab::onConvertStarted(wxCommandEvent& WXUNUSED(event))
 	else
 	{
 		statusSave->SetLabel(tr("CONVERTSTATUSPOSTFAIL"));
+		finish();
 		return;
 	}
 
 	statusConvert->SetLabel(tr("CONVERTSTATUSIN"));
+	configuration->clearSecondLog();
+	mainFrame->initSecondTail(configuration->getSecondTailSource());
 	converterLauncher = new ConverterLauncher(this);
 	converterLauncher->loadConfiguration(configuration);
-	converterLauncher->Create();
-	converterLauncher->Run();
-	mainFrame->initSecondTail(configuration->getSecondTailSource().string());
+	if (converterLauncher->Create() != wxTHREAD_NO_ERROR || converterLauncher->Run() != wxTHREAD_NO_ERROR)
+	{
+		delete converterLauncher;
+		converterLauncher = nullptr;
+		Log(LogLevel::Error) << "Could not start the converter thread!";
+		mainFrame->terminateSecondTail();
+		statusConvert->SetLabel(tr("CONVERTSTATUSPOSTFAIL"));
+		finish();
+	}
 }
 
 void ConvertTab::onConverterDone(wxCommandEvent& event)
 {
-	wxMilliSleep(400); // waiting on second tail to finish transcribing.
+	converterLauncher = nullptr; // detached thread, it deletes itself.
 	const auto message = event.GetInt();
 	mainFrame->terminateSecondTail();
 	if (message)
@@ -183,18 +202,25 @@ void ConvertTab::onConverterDone(wxCommandEvent& event)
 	else
 	{
 		statusConvert->SetLabel(tr("CONVERTSTATUSPOSTFAIL"));
-		convertButton->Enable();
+		finish();
 		return;
 	}
 	statusCopy->SetLabel(tr("CONVERTSTATUSIN"));
 	modCopier = new ModCopier(this);
 	modCopier->loadConfiguration(configuration);
-	modCopier->Create();
-	modCopier->Run();
+	if (modCopier->Create() != wxTHREAD_NO_ERROR || modCopier->Run() != wxTHREAD_NO_ERROR)
+	{
+		delete modCopier;
+		modCopier = nullptr;
+		Log(LogLevel::Error) << "Could not start the mod copier thread!";
+		statusCopy->SetLabel(tr("CONVERTSTATUSPOSTFAIL"));
+		finish();
+	}
 }
 
 void ConvertTab::onCopierDone(wxCommandEvent& event)
 {
+	modCopier = nullptr; // detached thread, it deletes itself.
 	const auto message = event.GetInt();
 	if (message)
 	{
@@ -205,11 +231,19 @@ void ConvertTab::onCopierDone(wxCommandEvent& event)
 	{
 		statusCopy->SetLabel(tr("CONVERTSTATUSPOSTFAIL"));
 	}
+	finish();
+}
+
+void ConvertTab::finish()
+{
+	busy = false;
 	convertButton->Enable();
 }
 
 void ConvertTab::setProgress(const int progress)
 {
-	gauge->SetValue(progress);
-	gaugeCounter->SetLabel(std::to_string(progress) + "%");
+	// Scale goes to 109: converter reports up to 100, the rest is mod copying.
+	const auto clampedProgress = std::clamp(progress, 0, gauge->GetRange());
+	gauge->SetValue(clampedProgress);
+	gaugeCounter->SetLabel(std::to_string(std::min(clampedProgress, 100)) + "%");
 }

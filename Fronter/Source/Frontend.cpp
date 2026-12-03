@@ -1,13 +1,17 @@
 #include "Frontend.h"
 #include "Frames/MainFrame.h"
-#include "UpdateChecker/UpdateChecker.h"
 #include "Utils/Theme.h"
+#include <fstream>
 
 wxIMPLEMENT_APP(Frontend);
 #define tr localization->translate
 
 bool Frontend::OnInit()
 {
+	// Fresh log for every session; the log window tails it from the top.
+	std::ofstream clearLog("log.txt", std::ofstream::trunc);
+	clearLog.close();
+
 	localization = std::make_shared<Localization>();
 	configuration = std::make_shared<Configuration>();
 	auto* frame = new MainFrame(tr("TITLETITLE") + tr(configuration->getSourceGame()) + tr("TITLETO") + tr(configuration->getTargetGame()),
@@ -16,7 +20,8 @@ bool Frontend::OnInit()
 	frame->loadConfiguration(configuration);
 	frame->loadLocalization(localization);
 	frame->initFrame();
-	frame->SetIcon(wxIcon(wxT("converter.ico"), wxBITMAP_TYPE_ICO, 16, 16));
+	if (wxFileExists("converter.ico"))
+		frame->SetIcon(wxIcon(wxT("converter.ico"), wxBITMAP_TYPE_ICO, 16, 16));
 
 	auto* menuFile = new wxMenu;
 	if (configuration->getEnableUpdateChecker())
@@ -29,14 +34,15 @@ bool Frontend::OnInit()
 	menuBar->Append(menuFile, "&" + tr("MENUCONVERTER"));
 	auto* menuLanguages = new wxMenu;
 
+	// Language items live above wx's own ids so they can't collide with stock menu items.
 	auto i = 0;
 	for (const auto& language: localization->getLoadedLanguages())
 	{
-		auto* menuLanguage = new wxMenuItem(menuLanguages, i, localization->translateLanguage(language), localization->translateLanguage(language));
-		frame->Bind(wxEVT_MENU, &MainFrame::OnLanguageChange, frame, i);
-		menuLanguages->Append(menuLanguage);
+		menuLanguages->Append(MainFrame::languageMenuBaseID + i, localization->translateLanguage(language), localization->translateLanguage(language));
 		++i;
 	}
+	if (i > 0)
+		frame->Bind(wxEVT_MENU, &MainFrame::OnLanguageChange, frame, MainFrame::languageMenuBaseID, MainFrame::languageMenuBaseID + i - 1);
 
 	menuBar->Append(menuLanguages, "&" + tr("LANGUAGE"));
 	menuBar->Append(menuHelp, "&" + tr("MENUPGCG"));
@@ -57,29 +63,9 @@ bool Frontend::OnInit()
 	frame->Refresh();
 	frame->Update();
 
-
 	// check for updates on startup
-	if (configuration->getEnableUpdateChecker() && configuration->getCheckForUpdatesOnStartup() &&
-		 isUpdateAvailable("commit_id.txt", configuration->getPagesCommitIdUrl()))
-	{
-		const auto info = getLatestReleaseInfo(configuration->getName());
-		if (!info.version.empty())
-		{
-			const auto msgBody = getUpdateMessageBody(tr("NEWVERSIONBODY"), info);
-			if (wxMessageBox(msgBody, tr("NEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION) == wxYES)
-			{
-				if (info.zipURL)
-				{
-					wxLaunchDefaultBrowser(*info.zipURL);
-				}
-				else
-				{
-					wxLaunchDefaultBrowser(configuration->getConverterReleaseForumThread());
-					wxLaunchDefaultBrowser(configuration->getLatestGitHubConverterReleaseUrl());
-				}
-			}
-		}
-	}
+	if (configuration->getEnableUpdateChecker() && configuration->getCheckForUpdatesOnStartup())
+		frame->checkForUpdates(true);
 
 	return true;
 }

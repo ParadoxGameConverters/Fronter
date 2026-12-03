@@ -13,11 +13,16 @@
 
 
 
+// Frontend's model of a converter:
+// - fronter-configuration.txt and fronter-options.txt (shipped by the converter) describe the converter, its paths and options,
+// - configuration.txt in the converter's folder holds the user's previous selections, which we preload,
+// - on conversion we export the user's selections back into configuration.txt, which the converter reads.
 class Configuration: commonItems::parser
 {
   public:
-	Configuration();
-	explicit Configuration(std::istream& theStream);
+	Configuration(): Configuration(std::filesystem::path("Configuration")) {}
+	explicit Configuration(const std::filesystem::path& configurationFolder); // Loads fronter files and preloads previous selections.
+	explicit Configuration(std::istream& theStream);								  // Loads fronter definitions only.
 
 	[[nodiscard]] const auto& getSourceGame() const { return sourceGame; }
 	[[nodiscard]] const auto& getTargetGame() const { return targetGame; }
@@ -40,6 +45,8 @@ class Configuration: commonItems::parser
 
 	[[nodiscard]] std::filesystem::path getSecondTailSource() const;
 	[[nodiscard]] bool exportConfiguration() const;
+	[[nodiscard]] bool exportConfiguration(std::ostream& output) const;
+	void preloadSelections(std::istream& theStream); // Reads a previous configuration.txt.
 	void clearSecondLog() const;
 	void autoLocateMods();
 
@@ -48,6 +55,7 @@ class Configuration: commonItems::parser
   private:
 	void registerKeys();
 	void registerPreloadKeys();
+	void addOption(const std::shared_ptr<Option>& newOption);
 
 	std::string name;
 	std::filesystem::path converterFolder;

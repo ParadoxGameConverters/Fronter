@@ -20,14 +20,19 @@ class MainFrame final: public wxFrame
 	void loadConfiguration(std::shared_ptr<Configuration> theConfiguration) { configuration = std::move(theConfiguration); }
 	void loadLocalization(std::shared_ptr<Localization> theLocalization) { localization = std::move(theLocalization); }
 	void initFrame();
-	void initSecondTail(const std::string& tailSource) const;
+	void initSecondTail(const std::filesystem::path& tailSource) const;
 	void terminateSecondTail() const;
 
 	void OnLanguageChange(wxCommandEvent& event);
 	void OnCheckForUpdates(wxCommandEvent& event);
+	void checkForUpdates(bool quietIfNone);
+
+	static constexpr int languageMenuBaseID = wxID_HIGHEST + 100;
 
   private:
 	void OnExit(wxCommandEvent& event);
+	void OnClose(wxCloseEvent& event);
+	void openReleasePages() const;
 	void OnAbout(wxCommandEvent& event);
 	void OnSupportUs(wxCommandEvent& event);
 	void OnProgressMessage(wxCommandEvent& event);

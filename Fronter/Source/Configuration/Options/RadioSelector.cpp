@@ -2,12 +2,42 @@
 #include "CommonRegexes.h"
 #include "Log.h"
 #include "ParserHelpers.h"
+#include <algorithm>
 
 RadioSelector::RadioSelector(std::istream& theStream)
 {
 	registerKeys();
 	parseStream(theStream);
 	clearRegisteredKeywords();
+	normalizeDefaults();
+}
+
+void RadioSelector::normalizeDefaults()
+{
+	if (radioOptions.empty())
+	{
+		Log(LogLevel::Warning) << "Radio selector has no options!";
+		return;
+	}
+
+	// Exactly one option must be selected, otherwise we'd be exporting an empty value to the converter.
+	auto selected = false;
+	for (const auto& option: radioOptions)
+	{
+		if (!option->getValue())
+			continue;
+		if (selected)
+		{
+			Log(LogLevel::Warning) << "Radio selector has more than one default option, " << option->getName() << " will not be selected by default.";
+			option->unsetValue();
+		}
+		selected = true;
+	}
+	if (!selected)
+	{
+		Log(LogLevel::Warning) << "Radio selector has no default option, defaulting to " << radioOptions.front()->getName() << ".";
+		radioOptions.front()->setValue();
+	}
 }
 
 void RadioSelector::registerKeys()
@@ -36,36 +66,40 @@ int RadioSelector::getSelectedID() const
 	return 0;
 }
 
-void RadioSelector::setSelectedID(int selection)
+void RadioSelector::setSelectedID(const int selection)
 {
-	auto isSet = false;
+	// An unknown selection must not leave us with nothing selected. Keep what we have.
+	if (std::ranges::none_of(radioOptions, [selection](const auto& option) {
+			 return option->getID() == selection;
+		 }))
+	{
+		Log(LogLevel::Warning) << "Attempted setting a radio selector ID that does not exist!";
+		return;
+	}
 	for (const auto& option: radioOptions)
 	{
 		if (option->getID() == selection)
-		{
 			option->setValue();
-			isSet = true;
-		}
 		else
 			option->unsetValue();
 	}
-	if (!isSet)
-		Log(LogLevel::Warning) << "Attempted setting a radio selector ID that does not exist!";
 }
 
 void RadioSelector::setSelectedValue(const std::string& selection)
 {
-	auto isSet = false;
+	// An unknown selection (say, from an old configuration.txt) must not leave us with nothing selected. Keep what we have.
+	if (std::ranges::none_of(radioOptions, [&selection](const auto& option) {
+			 return option->getName() == selection;
+		 }))
+	{
+		Log(LogLevel::Warning) << "Attempted setting a radio selector value that does not exist: " << selection << ", keeping " << getSelectedValue() << ".";
+		return;
+	}
 	for (const auto& option: radioOptions)
 	{
 		if (option->getName() == selection)
-		{
 			option->setValue();
-			isSet = true;
-		}
 		else
 			option->unsetValue();
 	}
-	if (!isSet)
-		Log(LogLevel::Warning) << "Attempted setting a radio selector value that does not exist!";
 }

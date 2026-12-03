@@ -41,3 +41,5 @@ l_english:
  NEWVERSIONBODY: "A new release is available. Do you want to update now?"
  NONEWVERSIONTITLE: "Update not found"
  NONEWVERSIONBODY: "No newer release has been found. Do you want to visit the forum and the latest release page to check for yourself?"
+ CONVERTINPROGRESSTITLE: "Conversion in progress"
+ CONVERTINPROGRESSBODY: "The converter is still running. If you exit now, the conversion will be left unfinished.\n\nExit anyway?"

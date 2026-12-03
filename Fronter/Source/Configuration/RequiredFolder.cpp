@@ -1,5 +1,6 @@
 #include "RequiredFolder.h"
 #include "CommonRegexes.h"
+#include "FronterParseHelpers.h"
 #include "Log.h"
 #include "ParserHelpers.h"
 
@@ -26,11 +27,11 @@ void RequiredFolder::registerKeys()
 	});
 	registerKeyword("mandatory", [this](std::istream& theStream) {
 		const commonItems::singleString mandatoryStr(theStream);
-		mandatory = mandatoryStr.getString() == "true";
+		mandatory = isTrue(mandatoryStr.getString());
 	});
 	registerKeyword("outputtable", [this](std::istream& theStream) {
 		const commonItems::singleString outputtableStr(theStream);
-		outputtable = outputtableStr.getString() == "true";
+		outputtable = isTrue(outputtableStr.getString());
 	});
 	registerKeyword("searchPathType", [this](std::istream& theStream) {
 		const commonItems::singleString pathStr(theStream);

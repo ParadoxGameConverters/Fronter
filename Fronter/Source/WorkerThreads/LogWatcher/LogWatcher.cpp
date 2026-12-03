@@ -1,43 +1,40 @@
 #include "LogWatcher.h"
 #include "Log.h"
 #include "LogMessageEvent.h"
-#include <fstream>
+#include "LogTail.h"
 
 wxDEFINE_EVENT(wxEVT_TAILTHREAD, LogMessageEvent);
 
 void* LogWatcher::Entry()
 {
-	LogMessageEvent evt(wxEVT_TAILTHREAD);
-	std::ifstream logfile(tailSource, std::ifstream::in);
+	LogTail tail(tailSource);
 
-	std::string line;
-	auto oneLastRun = false;
-	while (!terminate || oneLastRun)
+	while (true)
 	{
-		while (logfile)
+		// Once we're told to stop, we do one last read and pick up everything that's left, including an unterminated line.
+		const bool finalRun = terminate;
+		if (finalRun)
+			wxMilliSleep(50);
+
+		for (const auto& line: tail.readNewLines(finalRun))
 		{
-			if (std::getline(logfile, line))
+			const auto logMessage = sliceMessage(line);
+			if (transcriberMode)
 			{
-				auto logMessage = sliceMessage(line);
-				if (transcriberMode)
-				{
-					Log(logMessage.logLevel) << logMessage.message;
-				}
-				if (emitterMode)
-				{
-					evt.SetMessage(logMessage);
-					m_pParent->QueueEvent(evt.Clone());
-				}
+				Log(logMessage.logLevel) << logMessage.message;
+			}
+			if (emitterMode && m_pParent)
+			{
+				LogMessageEvent evt(wxEVT_TAILTHREAD);
+				evt.SetMessage(logMessage);
+				m_pParent->QueueEvent(evt.Clone());
 			}
 		}
-		wxMilliSleep(50);
-		logfile.clear();
-		if (terminate && oneLastRun)
+
+		if (finalRun)
 			break;
-		if (terminate)
-			oneLastRun = true;
+		wxMilliSleep(50);
 	}
-	logfile.close();
 
 	return nullptr;
 }
