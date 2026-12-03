@@ -44,7 +44,7 @@ TEST(LaunchCommandTests, WindowsJarRunsThroughJavaInsideItsFolder)
 	EXPECT_EQ("java.exe -jar \"Vic2ToHoI4.jar\"", command->commandLine.string());
 }
 
-TEST(LaunchCommandTests, LinuxCommandChangesIntoConverterFolderAndQuotes)
+TEST(LaunchCommandTests, LinuxCommandChangesIntoConverterFolderAndExecsQuotedConverter)
 {
 	const ScratchFolder scratch("LaunchLinux");
 	scratch.write("My Converter/EU5ToVic3Converter", "");
@@ -53,7 +53,7 @@ TEST(LaunchCommandTests, LinuxCommandChangesIntoConverterFolderAndQuotes)
 
 	ASSERT_TRUE(command);
 	const auto expectedFolder = std::filesystem::absolute(scratch / "My Converter");
-	EXPECT_EQ("cd '" + expectedFolder.string() + "' && ./'EU5ToVic3Converter'", command->commandLine.string());
+	EXPECT_EQ("cd '" + expectedFolder.string() + "' && exec ./'EU5ToVic3Converter'", command->commandLine.string());
 }
 
 TEST(LaunchCommandTests, LinuxQuotesSurviveApostrophesInFolderNames)
@@ -65,7 +65,7 @@ TEST(LaunchCommandTests, LinuxQuotesSurviveApostrophesInFolderNames)
 
 	ASSERT_TRUE(command);
 	const auto folder = std::filesystem::absolute(scratch.path()).string();
-	EXPECT_EQ("cd '" + folder + std::string(1, std::filesystem::path::preferred_separator) + "Ivo'\\''s converters' && ./'Converter'",
+	EXPECT_EQ("cd '" + folder + std::string(1, std::filesystem::path::preferred_separator) + "Ivo'\\''s converters' && exec ./'Converter'",
 		 command->commandLine.string());
 }
 
@@ -77,5 +77,5 @@ TEST(LaunchCommandTests, LinuxJarRunsThroughJava)
 	const auto command = buildLaunchCommand(scratch / "Converter", "Vic2ToHoI4.jar", LaunchStyle::Linux);
 
 	ASSERT_TRUE(command);
-	EXPECT_TRUE(command->commandLine.string().ends_with(" && java -jar 'Vic2ToHoI4.jar'"));
+	EXPECT_TRUE(command->commandLine.string().ends_with(" && exec java -jar 'Vic2ToHoI4.jar'"));
 }

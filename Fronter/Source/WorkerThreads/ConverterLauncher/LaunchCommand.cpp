@@ -76,7 +76,7 @@ std::optional<LaunchCommand> buildLaunchCommand(const std::filesystem::path& con
 	{
 		command.commandLine = "cd ";
 		command.commandLine += quoteForShell(command.workingDirectory);
-		command.commandLine += " && ";
+		command.commandLine += " && exec "; // exec: the converter takes the shell's place and gets its signals.
 		if (isJar)
 		{
 			command.commandLine += "java -jar ";

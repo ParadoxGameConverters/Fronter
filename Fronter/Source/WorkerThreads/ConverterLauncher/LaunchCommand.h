@@ -7,7 +7,7 @@
 enum class LaunchStyle
 {
 	Windows, // CreateProcess command line
-	Linux		// shell command for system()
+	Linux		// shell command for /bin/sh -c
 };
 
 #ifdef _WIN32
