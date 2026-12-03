@@ -62,7 +62,6 @@ void OptionBox::initializeOption()
 			});
 
 			flexGridSizer->Add(theButton, wxSizerFlags(1).Border(wxLEFT | wxRIGHT, 5).Expand());
-			SetMinSize(wxSize(std::max(theButton->GetSize().GetWidth(), GetMinWidth()), 150));
 		}
 	}
 
@@ -98,7 +97,6 @@ void OptionBox::initializeOption()
 			}
 		});
 		flexGridSizer->Add(textField, wxSizerFlags(1).Border(wxALL, 5).Expand().CenterHorizontal());
-		SetMinSize(wxSize(std::max(textField->GetSize().GetWidth(), GetMinWidth()), 150));
 	}
 
 	if (option->getCheckBoxSelector().first)
@@ -143,9 +141,12 @@ void OptionBox::initializeOption()
 
 			checkBoxes.emplace_back(theCheckBox);
 			flexGridSizer->Add(theCheckBox, wxSizerFlags(1).Border(wxLEFT | wxRIGHT, 5).Expand());
-			SetMinSize(wxSize(std::max(theCheckBox->GetSize().GetWidth(), GetMinWidth()), 150));
 		}
 	}
 
+	// Widen the box to fit its longest entry. A control's size right after creation is not its final size on GTK,
+	// so ask the sizer instead, and count the holder's own border and margin, otherwise long labels get clipped.
+	const auto contentWidth = flexGridSizer->CalcMin().GetWidth() + 2 * 5 + 2;
+	SetMinSize(wxSize(std::max(contentWidth, GetMinWidth()), GetMinHeight()));
 	boxHolder->Layout();
 }
