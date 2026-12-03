@@ -9,6 +9,7 @@
 
 wxDECLARE_EVENT(wxEVT_CONVERTERDONE, wxCommandEvent);
 
+// Runs the converter backend and waits for it. Posts wxEVT_CONVERTERDONE with int 1 (success) or 0 (failure) to the parent.
 class ConverterLauncher final: public wxThread
 {
   public:
@@ -17,6 +18,9 @@ class ConverterLauncher final: public wxThread
 
   private:
 	void* Entry() override;
+	[[nodiscard]] bool launch() const; // platform specific
+	void reportDone(bool success) const;
+
 	std::shared_ptr<Configuration> configuration;
 
   protected:

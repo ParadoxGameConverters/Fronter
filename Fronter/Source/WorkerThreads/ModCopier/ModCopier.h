@@ -4,11 +4,12 @@
 #include <wx/wx.h>
 #endif
 #include "../../Configuration/Configuration.h"
-#include "SQLiteCpp/SQLiteCpp.h"
 #include <wx/thread.h>
 
 wxDECLARE_EVENT(wxEVT_COPIERDONE, wxCommandEvent);
 
+// Copies converted mod into target game's mod folder and registers it with the launcher.
+// Posts wxEVT_COPIERDONE with int 1 (success) or 0 (failure) to the parent.
 class ModCopier final: public wxThread
 {
   public:
@@ -17,15 +18,6 @@ class ModCopier final: public wxThread
 
   private:
 	void* Entry() override;
-	void createPlayset(const std::filesystem::path& destModFolder, const std::filesystem::path& targetName, bool metadataApproach);
-	[[nodiscard]] static std::filesystem::path getLastUpdatedLauncherDbPath(const std::filesystem::path& gameDocsDirectory);
-	void deactivateCurrentPlayset(SQLite::Database& db);
-	[[nodiscard]] static std::string addModToDb(SQLite::Database& db,
-		 const std::string& modName,
-		 const std::string& gameRegistryId,
-		 const std::string& dirPath,
-		 bool metadataApproach);
-	void addModToPlayset(SQLite::Database& db, const std::string& modID, const std::string& playsetID);
 
 	std::shared_ptr<Configuration> configuration;
 

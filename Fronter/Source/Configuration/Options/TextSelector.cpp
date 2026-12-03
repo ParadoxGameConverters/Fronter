@@ -1,4 +1,5 @@
 #include "TextSelector.h"
+#include "../FronterParseHelpers.h"
 #include "CommonRegexes.h"
 #include "Log.h"
 #include "ParserHelpers.h"
@@ -14,7 +15,7 @@ void TextSelector::registerKeys()
 {
 	registerKeyword("editable", [this](std::istream& theStream) {
 		const commonItems::singleString editStr(theStream);
-		editable = editStr.getString() == "true";
+		editable = isTrue(editStr.getString());
 	});
 	registerKeyword("value", [this](std::istream& theStream) {
 		const commonItems::singleString valueStr(theStream);

@@ -60,6 +60,27 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Fronter\Source\Configuration\PathFinder.cpp">
+      <Filter>Fronter\Configuration</Filter>
+    </ClCompile>
+    <ClCompile Include="Fronter\Source\WorkerThreads\ConverterLauncher\ConverterLauncher.cpp">
+      <Filter>Fronter\WorkerThreads\ConverterLauncher</Filter>
+    </ClCompile>
+    <ClCompile Include="Fronter\Source\WorkerThreads\ConverterLauncher\LaunchCommand.cpp">
+      <Filter>Fronter\WorkerThreads\ConverterLauncher</Filter>
+    </ClCompile>
+    <ClCompile Include="Fronter\Source\WorkerThreads\LogWatcher\LogTail.cpp">
+      <Filter>Fronter\WorkerThreads\LogWatcher</Filter>
+    </ClCompile>
+    <ClCompile Include="Fronter\Source\WorkerThreads\ModCopier\ModInstaller.cpp">
+      <Filter>Fronter\WorkerThreads\ModCopier</Filter>
+    </ClCompile>
+    <ClCompile Include="Fronter\Source\WorkerThreads\ModCopier\PlaysetManager.cpp">
+      <Filter>Fronter\WorkerThreads\ModCopier</Filter>
+    </ClCompile>
+    <ClCompile Include="Fronter\Source\UpdateChecker\UpdateInfo.cpp">
+      <Filter>Fronter\UpdateChecker</Filter>
+    </ClCompile>
     <ClCompile Include="Fronter\Source\Frontend.cpp">
       <Filter>Fronter</Filter>
     </ClCompile>
@@ -161,6 +182,30 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Fronter\Source\Configuration\PathFinder.h">
+      <Filter>Fronter\Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="Fronter\Source\WorkerThreads\ConverterLauncher\LaunchCommand.h">
+      <Filter>Fronter\WorkerThreads\ConverterLauncher</Filter>
+    </ClInclude>
+    <ClInclude Include="Fronter\Source\WorkerThreads\LogWatcher\LogTail.h">
+      <Filter>Fronter\WorkerThreads\LogWatcher</Filter>
+    </ClInclude>
+    <ClInclude Include="Fronter\Source\WorkerThreads\ModCopier\ModInstaller.h">
+      <Filter>Fronter\WorkerThreads\ModCopier</Filter>
+    </ClInclude>
+    <ClInclude Include="Fronter\Source\WorkerThreads\ModCopier\PlaysetManager.h">
+      <Filter>Fronter\WorkerThreads\ModCopier</Filter>
+    </ClInclude>
+    <ClInclude Include="Fronter\Source\UpdateChecker\UpdateInfo.h">
+      <Filter>Fronter\UpdateChecker</Filter>
+    </ClInclude>
+    <ClInclude Include="Fronter\Source\Configuration\FronterParseHelpers.h">
+      <Filter>Fronter\Configuration</Filter>
+    </ClInclude>
+    <ClInclude Include="Fronter\Source\Utils\PathString.h">
+      <Filter>Fronter\Utils</Filter>
+    </ClInclude>
     <ClInclude Include="Fronter\Source\Frontend.h">
       <Filter>Fronter</Filter>
     </ClInclude>

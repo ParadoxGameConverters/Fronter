@@ -1,60 +1,49 @@
-#include "CommonFunctions.h"
 #include "ConverterLauncher.h"
+#include "LaunchCommand.h"
 #include "Log.h"
-#include "OSCompatibilityLayer.h"
-#include <filesystem>
+#include <cerrno>
+#include <csignal>
+#include <cstring>
+#include <sys/prctl.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
-
-
-wxDEFINE_EVENT(wxEVT_CONVERTERDONE, wxCommandEvent);
-
-
-
-void* ConverterLauncher::Entry()
+bool ConverterLauncher::launch() const
 {
-	wxCommandEvent evt(wxEVT_CONVERTERDONE);
+	const auto command = buildLaunchCommand(configuration->getConverterFolder(), configuration->getBackendExePath(), LaunchStyle::Linux);
+	if (!command)
+		return false;
 
-	auto converterFolder = configuration->getConverterFolder();
-	auto backendExePath = configuration->getBackendExePath();
-	auto backendExePathRelativeToFrontend = converterFolder / backendExePath;
-	auto backendExePathString = backendExePathRelativeToFrontend.string();
+	// Prepared before forking: between fork and exec the child may only make async-signal-safe calls.
+	const auto shellCommand = command->commandLine.string();
+	const auto parentPid = getpid();
 
-	if (backendExePath.empty())
+	const auto childPid = fork();
+	if (childPid == -1)
 	{
-		Log(LogLevel::Error) << "Converter location has not been set!";
-		evt.SetInt(0);
-		m_pParent->AddPendingEvent(evt);
-		return nullptr;
+		Log(LogLevel::Error) << "Could not execute converter: " << std::strerror(errno);
+		return false;
 	}
-	if (!commonItems::DoesFileExist(backendExePathRelativeToFrontend))
+	if (childPid == 0)
 	{
-		Log(LogLevel::Error) << "Could not find converter executable!";
-		evt.SetInt(0);
-		m_pParent->AddPendingEvent(evt);
-		return nullptr;
-	}
-
-	const auto backendExeName = backendExePathRelativeToFrontend.filename();
-	const auto workDir = backendExePathRelativeToFrontend.parent_path();
-	const auto stopWatchStart = std::chrono::steady_clock::now();
-
-	auto exeCommand = "cd " + workDir.string() + "; ./" + backendExeName.string();
-	const char* exeCommandChar = exeCommand.c_str();
-
-	auto result = system(exeCommandChar);
-	const auto stopWatchEnd = std::chrono::steady_clock::now();
-	if (result > 0)
-	{
-		evt.SetInt(1);
-		Log(LogLevel::Info) << "Converter finished at: " << std::chrono::duration_cast<std::chrono::seconds>(stopWatchEnd - stopWatchStart).count()
-								  << " seconds.";
-	}
-	else
-	{
-		evt.SetInt(0);
-		Log(LogLevel::Error) << "Could not execute converter!";
+		// Should Fronter be closed mid-conversion, the converter goes down with it instead of running on unseen.
+		// The command execs the converter in place of the shell, so the signal reaches the converter itself.
+		prctl(PR_SET_PDEATHSIG, SIGTERM);
+		if (getppid() != parentPid) // Fronter already gone before the line above took hold.
+			_exit(127);
+		execl("/bin/sh", "sh", "-c", shellCommand.c_str(), static_cast<char*>(nullptr));
+		_exit(127); // exec failed, shell's own "command not found" code.
 	}
 
-	m_pParent->AddPendingEvent(evt);
-	return nullptr;
+	int status = 0;
+	while (waitpid(childPid, &status, 0) == -1)
+	{
+		if (errno != EINTR)
+		{
+			Log(LogLevel::Warning) << "Lost track of the converter (" << std::strerror(errno) << "), assuming failure.";
+			return false;
+		}
+	}
+	// The converter succeeded only if it exited normally with 0.
+	return WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }

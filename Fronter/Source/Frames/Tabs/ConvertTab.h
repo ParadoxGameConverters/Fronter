@@ -25,6 +25,7 @@ class ConvertTab final: public wxNotebookPage
 	void initializeConvert();
 	void loadSelf(MainFrame* theMainFrame) { mainFrame = theMainFrame; }
 	void setProgress(int progress);
+	[[nodiscard]] bool isBusy() const { return busy; }
 
 
   private:
@@ -41,7 +42,10 @@ class ConvertTab final: public wxNotebookPage
 	wxGauge* gauge = nullptr;
 	wxStaticText* gaugeCounter = nullptr;
 
+	bool busy = false; // converter or copier running
+
 	void onConvertStarted(wxCommandEvent& event);
+	void finish();
 	void onConverterDone(wxCommandEvent& event);
 	void onCopierDone(wxCommandEvent& event);
 

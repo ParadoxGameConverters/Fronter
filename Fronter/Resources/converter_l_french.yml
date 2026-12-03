@@ -36,3 +36,5 @@ l_french:
  LOGLEVEL1: "Attention"
  LOGLEVEL2: "Info"
  LOGLEVEL3: "Déboug"
+ CONVERTINPROGRESSTITLE: "Conversion en cours"
+ CONVERTINPROGRESSBODY: "Le convertisseur est toujours en cours d'exécution. Si vous quittez maintenant, la conversion restera inachevée.\n\nQuitter quand même ?"

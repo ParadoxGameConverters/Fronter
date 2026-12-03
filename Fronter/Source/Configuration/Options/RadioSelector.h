@@ -21,6 +21,7 @@ class RadioSelector: commonItems::parser
 
   private:
 	void registerKeys();
+	void normalizeDefaults();
 	int ID = 0;
 	int optionCounter = 0;
 	std::vector<std::shared_ptr<RadioOption>> radioOptions;

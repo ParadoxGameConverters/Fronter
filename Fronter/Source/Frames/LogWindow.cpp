@@ -1,7 +1,9 @@
 #include "LogWindow.h"
+#include "../Utils/PathString.h"
 #include "../Utils/Theme.h"
 #include "Log.h"
 #include "OSCompatibilityLayer.h"
+#include <algorithm>
 #define tr localization->translate
 
 wxDEFINE_EVENT(wxEVT_PROGRESSMESSAGE, LogMessageEvent);
@@ -93,27 +95,60 @@ void LogWindow::eatClick(wxGridEvent& WXUNUSED(event))
 	// yum.
 }
 
+LogWindow::~LogWindow()
+{
+	stopTails();
+}
+
 void LogWindow::initializeTail()
 {
 	logWatcher = new LogWatcher(this);
-	logWatcher->Create();
 	logWatcher->setEmitterMode(true);
 	logWatcher->setTailSource("log.txt");
-	logWatcher->Run();
+	if (logWatcher->Create() != wxTHREAD_NO_ERROR || logWatcher->Run() != wxTHREAD_NO_ERROR)
+	{
+		delete logWatcher;
+		logWatcher = nullptr;
+		wxMessageBox("Could not start log watcher, the log will stay empty.", "Fronter", wxOK | wxICON_WARNING);
+	}
 }
 
-void LogWindow::initializeSecondTail(const std::string& tailSource)
+void LogWindow::initializeSecondTail(const std::filesystem::path& tailSource)
 {
+	// A previous conversion's tail must be fully stopped before we start following the converter's log anew.
+	stopTail(logWatcher2);
+
 	logWatcher2 = new LogWatcher(this);
-	logWatcher2->Create();
 	logWatcher2->setTranscriberMode(true);
 	logWatcher2->setTailSource(tailSource);
-	logWatcher2->Run();
+	if (logWatcher2->Create() != wxTHREAD_NO_ERROR || logWatcher2->Run() != wxTHREAD_NO_ERROR)
+	{
+		delete logWatcher2;
+		logWatcher2 = nullptr;
+		Log(LogLevel::Error) << "Could not start following converter's log. Check " << pathToUTF8(tailSource) << " once the converter is done.";
+	}
 }
 
-void LogWindow::terminateSecondTail() const
+void LogWindow::terminateSecondTail()
 {
-	logWatcher2->terminateTail();
+	// Stopping waits for the tail to read the last lines of converter's log, so nothing gets lost.
+	stopTail(logWatcher2);
+}
+
+void LogWindow::stopTails()
+{
+	stopTail(logWatcher2);
+	stopTail(logWatcher);
+}
+
+void LogWindow::stopTail(LogWatcher*& watcher)
+{
+	if (!watcher)
+		return;
+	watcher->terminateTail();
+	watcher->Wait();
+	delete watcher;
+	watcher = nullptr;
 }
 
 void LogWindow::OnTailPush(LogMessageEvent& event)
@@ -159,7 +194,7 @@ void LogWindow::OnTailPush(LogMessageEvent& event)
 		// Forward the progress message, stripped version, to parent.
 		try
 		{
-			auto progress = std::stoi(logMessage.message);
+			const auto progress = std::clamp(std::stoi(logMessage.message), 0, 100);
 			LogMessageEvent evt(wxEVT_PROGRESSMESSAGE);
 			evt.SetInt(progress);
 			m_pParent->AddPendingEvent(evt);
@@ -202,10 +237,6 @@ void LogWindow::OnTailPush(LogMessageEvent& event)
 	++logCounter;
 	if (needUpdate)
 	{
-		if (static_cast<int>(message.size()) > maxMessageLength)
-		{
-			maxMessageLength = static_cast<int>(message.size());
-		}
 		theGrid->Scroll(0, logCounter);
 	}
 }
@@ -225,8 +256,11 @@ void LogWindow::setLogLevel(const int level)
 	}
 	theGrid->EndBatch();
 	// GetParent()->Layout();
-	theGrid->Scroll(0, logCounter - 1);
-	theGrid->MakeCellVisible(logCounter - 1, 0);
+	if (logCounter > 0)
+	{
+		theGrid->Scroll(0, logCounter - 1);
+		theGrid->MakeCellVisible(logCounter - 1, 0);
+	}
 }
 
 void LogWindow::blankLog()

@@ -36,3 +36,5 @@ l_russian:
   LOGLEVEL1: "Предупреждение"
   LOGLEVEL2: "Информация"
   LOGLEVEL3: "Отладка"
+ CONVERTINPROGRESSTITLE: "Идёт конвертация"
+ CONVERTINPROGRESSBODY: "Конвертер всё ещё работает. Если выйти сейчас, конвертация останется незавершённой.\n\nВсё равно выйти?"

@@ -37,3 +37,5 @@ l_german:
  LOGLEVEL2: "Info"
  LOGLEVEL3: "Debug"
 
+ CONVERTINPROGRESSTITLE: "Konvertierung läuft"
+ CONVERTINPROGRESSBODY: "Der Konverter läuft noch. Wenn Sie jetzt beenden, bleibt die Konvertierung unvollständig.\n\nTrotzdem beenden?"

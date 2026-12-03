@@ -1,230 +1,95 @@
 #include "UpdateChecker.h"
+#include "Log.h"
 #include "OSCompatibilityLayer.h"
-#include "ParserHelpers.h"
-#include <algorithm>
-#include <cctype>
-#include <codecvt>
 #include <curl/curl.h>
 #include <fstream>
-#include <nlohmann/json.hpp>
-#include <string>
-#include <wx/utils.h>
-
-using json = nlohmann::json;
+#include <mutex>
 
 
-//
-//  libcurl variables for error strings and returned data
 
-static char errorBuffer[CURL_ERROR_SIZE];
-static std::string buffer;
-
-//
-//  libcurl write callback function
-//
-
-static int writer(const char* data, const size_t size, const size_t nmemb, std::string* writerData)
+namespace
+{
+size_t writer(const char* data, const size_t size, const size_t nmemb, std::string* writerData)
 {
 	if (!writerData)
 		return 0;
-
 	writerData->append(data, size * nmemb);
-
 	return size * nmemb;
 }
 
-//
-//  libcurl connection initialization
-//
-
-static bool init(CURL*& conn, char* url)
+void initializeCurl()
 {
-	conn = curl_easy_init();
+	static std::once_flag curlInitialized;
+	std::call_once(curlInitialized, [] {
+		curl_global_init(CURL_GLOBAL_DEFAULT);
+	});
+}
+} // namespace
 
-	if (conn == nullptr)
+std::optional<std::string> fetchURL(const std::string& url)
+{
+	if (url.empty())
+		return std::nullopt;
+	initializeCurl();
+
+	auto* conn = curl_easy_init();
+	if (!conn)
 	{
-		fprintf(stderr, "Failed to create CURL connection\n");
-		exit(EXIT_FAILURE);
+		Log(LogLevel::Warning) << "Failed to create CURL connection.";
+		return std::nullopt;
 	}
 
-	CURLcode code = curl_easy_setopt(conn, CURLOPT_ERRORBUFFER, errorBuffer);
+	std::string buffer;
+	char errorBuffer[CURL_ERROR_SIZE]{};
+	curl_easy_setopt(conn, CURLOPT_ERRORBUFFER, errorBuffer);
+	curl_easy_setopt(conn, CURLOPT_URL, url.c_str());
+	curl_easy_setopt(conn, CURLOPT_USERAGENT, "ParadoxGameConverters");
+	curl_easy_setopt(conn, CURLOPT_FOLLOWLOCATION, 1L);
+	curl_easy_setopt(conn, CURLOPT_FAILONERROR, 1L); // a 404 page is not a commit id.
+	curl_easy_setopt(conn, CURLOPT_CONNECTTIMEOUT, 5L);
+	curl_easy_setopt(conn, CURLOPT_TIMEOUT, 15L);
+	curl_easy_setopt(conn, CURLOPT_WRITEFUNCTION, writer);
+	curl_easy_setopt(conn, CURLOPT_WRITEDATA, &buffer);
+	// Certificates are verified against windows' own certificate store (or system's bundle elsewhere).
+	curl_easy_setopt(conn, CURLOPT_SSL_VERIFYPEER, 1L);
+#ifdef _WIN32
+	curl_easy_setopt(conn, CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
+#endif
+
+	const auto code = curl_easy_perform(conn);
+	curl_easy_cleanup(conn);
+
 	if (code != CURLE_OK)
 	{
-		fprintf(stderr, "Failed to set error buffer [%d]\n", code);
-		return false;
+		Log(LogLevel::Debug) << "Could not fetch " << url << ": " << (errorBuffer[0] ? errorBuffer : curl_easy_strerror(code));
+		return std::nullopt;
 	}
-
-	// additional options
-	code = curl_easy_setopt(conn, CURLOPT_SSL_VERIFYPEER, 0);
-	if (code != CURLE_OK)
-	{
-		fprintf(stderr, "Failed to disable verifying the peer in ssl connection [%d]\n", code);
-		return false;
-	}
-	code = curl_easy_setopt(conn, CURLOPT_USERAGENT, "ParadoxGameConverters");
-	if (code != CURLE_OK)
-	{
-		fprintf(stderr, "Failed to set useragent [%d]\n", code);
-		return false;
-	}
-
-	code = curl_easy_setopt(conn, CURLOPT_URL, url);
-	if (code != CURLE_OK)
-	{
-		fprintf(stderr, "Failed to set URL [%s]\n", errorBuffer);
-		return false;
-	}
-
-	code = curl_easy_setopt(conn, CURLOPT_FOLLOWLOCATION, 1L);
-	if (code != CURLE_OK)
-	{
-		fprintf(stderr, "Failed to set redirect option [%s]\n", errorBuffer);
-		return false;
-	}
-
-	code = curl_easy_setopt(conn, CURLOPT_WRITEFUNCTION, writer);
-	if (code != CURLE_OK)
-	{
-		fprintf(stderr, "Failed to set writer [%s]\n", errorBuffer);
-		return false;
-	}
-
-	code = curl_easy_setopt(conn, CURLOPT_WRITEDATA, &buffer);
-	if (code != CURLE_OK)
-	{
-		fprintf(stderr, "Failed to set write data [%s]\n", errorBuffer);
-		return false;
-	}
-
-	return true;
+	return buffer;
 }
 
 bool isUpdateAvailable(const std::filesystem::path& commitIdFilePath, const std::string& commitIdURL)
 {
 	if (!commonItems::DoesFileExist(commitIdFilePath))
-	{
 		return false;
-	}
-
-	CURL* conn = nullptr;
-
-	curl_global_init(CURL_GLOBAL_DEFAULT);
-
-	// Initialize CURL connection
-	if (!init(conn, const_cast<char*>(commitIdURL.c_str())))
-	{
-		return false;
-	}
-
-	// Retrieve content for the URL
-	const CURLcode code = curl_easy_perform(conn);
-	curl_easy_cleanup(conn);
-
-	if (code != CURLE_OK)
-	{
-		return false;
-	}
-	std::string latestReleaseCommitId = buffer;
-	buffer.clear();
-	// remove whitespace from the latest release commit string
-	latestReleaseCommitId.erase(std::ranges::remove_if(latestReleaseCommitId,
-											  [](const unsigned char x) {
-												  return std::isspace(x);
-											  })
-											  .begin(),
-		 latestReleaseCommitId.end());
 
 	std::ifstream commitIdFile(commitIdFilePath);
 	std::string localCommitId;
 	commitIdFile >> localCommitId;
 	commitIdFile.close();
+	if (localCommitId.empty())
+		return false;
 
-	if (localCommitId != latestReleaseCommitId)
-	{
-		return true;
-	}
-	return false;
+	const auto latestReleaseCommitId = fetchURL(commitIdURL);
+	if (!latestReleaseCommitId)
+		return false;
+
+	return isNewerCommit(localCommitId, *latestReleaseCommitId);
 }
 
 UpdateInfo getLatestReleaseInfo(const std::string& converterName)
 {
-	UpdateInfo info;
-	const auto apiUrl = "https://api.github.com/repos/ParadoxGameConverters/" + converterName + "/releases/latest";
-
-	CURL* conn = nullptr;
-
-	curl_global_init(CURL_GLOBAL_DEFAULT);
-
-	// Initialize CURL connection
-	if (!init(conn, const_cast<char*>(apiUrl.c_str())))
-	{
+	const auto jsonResponse = fetchURL("https://api.github.com/repos/ParadoxGameConverters/" + converterName + "/releases/latest");
+	if (!jsonResponse)
 		return {};
-	}
-
-	// Retrieve content for the URL
-	const CURLcode code = curl_easy_perform(conn);
-	curl_easy_cleanup(conn);
-
-	if (code != CURLE_OK)
-	{
-		return {};
-	}
-	std::string jsonResponse = buffer;
-	buffer.clear();
-
-	try
-	{
-		auto j = json::parse(jsonResponse);
-		info.description = j["body"];
-		info.version = j["name"];
-		auto& assets = j["assets"];
-		for (auto& asset: assets)
-		{
-			std::string assetName = asset["name"];
-#ifdef _WIN32
-			const std::string osName = "win";
-#elif __linux__
-			const std::string osName = "linux";
-#elif __APPLE__
-			const std::string osName = "osx";
-#endif
-
-			std::ranges::transform(assetName, assetName.begin(), [](const unsigned char c) {
-				return std::tolower(c);
-			});
-#ifdef _WIN32
-			if (assetName.ends_with("-" + osName + "-x64.exe"))
-#elif __linux__
-			if (assetName.ends_with("-" + osName + "-x64.zip"))
-#elif __APPLE__
-			if (assetName.ends_with("-" + osName + "-x64.zip"))
-#endif
-			{
-				info.zipURL = asset["browser_download_url"];
-				break;
-			}
-		}
-	}
-	catch (std::exception&)
-	{
-		return {};
-	}
-	if (!info.zipURL)
-	{
-		Log(LogLevel::Warning) << "Release " << info.version << " doesn't have a .zip asset.";
-	}
-	return info;
-}
-
-std::wstring getUpdateMessageBody(const std::wstring& baseBody, const UpdateInfo& updateInfo)
-{
-	std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> converter;
-	const auto& [version, description, zipURL] = updateInfo;
-
-	auto body = baseBody;
-	body.append(converter.from_bytes("\n\n"));
-	body.append(converter.from_bytes("Version: " + version));
-	body.append(converter.from_bytes("\n\n"));
-	body.append(converter.from_bytes(description));
-	return body;
+	return parseReleaseInfo(*jsonResponse);
 }

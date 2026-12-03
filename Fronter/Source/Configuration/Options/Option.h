@@ -19,6 +19,7 @@ class Option: commonItems::parser
 	[[nodiscard]] const auto& getCheckBoxSelector() const { return checkBoxSelector; }
 	[[nodiscard]] auto getID() const { return ID; }
 	[[nodiscard]] bool isCheckBoxSelectorPreloaded() const;
+	[[nodiscard]] bool hasSelector() const { return radioSelector.first || textSelector.first || checkBoxSelector.first; }
 
 	[[nodiscard]] std::string getValue() const;
 	[[nodiscard]] std::set<std::string> getValues() const;

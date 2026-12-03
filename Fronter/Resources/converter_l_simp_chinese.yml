@@ -36,3 +36,5 @@ l_simp_chinese:
  LOGLEVEL1: "Warning"
  LOGLEVEL2: "Info"
  LOGLEVEL3: "Debug"
+ CONVERTINPROGRESSTITLE: "正在转换"
+ CONVERTINPROGRESSBODY: "转换器仍在运行。如果现在退出，转换将无法完成。\n\n仍要退出吗？"
