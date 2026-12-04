@@ -18,10 +18,16 @@ void* ModCopier::Entry()
 		return nullptr;
 	}
 
-	// The mod folder sits in game's documents folder. That's where the launcher keeps its database.
+	// The mod folder sits in game's documents folder. That's where the launcher keeps its database, or EU5 its playsets.json.
 	const auto gameDocsDirectory = mod->modFolder.parent_path().parent_path();
+	const auto playsetName = configuration->getName() + ": " + mod->targetName;
 	const auto dbPath = PlaysetManager::getLastUpdatedLauncherDbPath(gameDocsDirectory);
-	if (dbPath.empty())
+	if (PlaysetManager::targetsEU5(configuration->getName(), configuration->getTargetGame()))
+	{
+		Log(LogLevel::Notice) << "Enabling Playset, please hold.";
+		PlaysetManager::registerEU5Playset(gameDocsDirectory / "playsets.json", playsetName, *mod, configuration->getOverwritePlayset());
+	}
+	else if (dbPath.empty())
 	{
 		Log(LogLevel::Info) << "Launcher's database not found or this game doesn't have a launcher.";
 		Log(LogLevel::Notice) << "All done. Have fun! -- Paradox Game Converters Team";
@@ -29,7 +35,6 @@ void* ModCopier::Entry()
 	else
 	{
 		Log(LogLevel::Notice) << "Enabling Playset, please hold.";
-		const auto playsetName = configuration->getName() + ": " + mod->targetName;
 		PlaysetManager::registerPlayset(dbPath, playsetName, *mod, configuration->getOverwritePlayset());
 	}
 

@@ -48,6 +48,14 @@ std::filesystem::path PathFinder::resolveFolderPath(const RequiredFolder& folder
 	{
 		if (!documentsFolder.empty())
 			folderPath = documentsFolder / portableSearchPath(folder.getSearchPath());
+
+		// Some games (EU5) don't make their mod folder until a mod is installed. If the game's documents folder is there, we make it.
+		if (folder.getName() == "targetGameModPath" && !folderPath.empty() && !commonItems::DoesFolderExist(folderPath) &&
+			 commonItems::DoesFolderExist(folderPath.parent_path()))
+		{
+			std::error_code errorCode;
+			std::filesystem::create_directory(folderPath, errorCode);
+		}
 	}
 	else if (folder.getSearchPathType() == "steamFolder")
 	{

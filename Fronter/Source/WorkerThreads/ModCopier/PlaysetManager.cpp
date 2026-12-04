@@ -1,12 +1,20 @@
 #include "PlaysetManager.h"
+#include "../../Utils/PathString.h"
 #include "Log.h"
 #include "OSCompatibilityLayer.h"
 #include "SQLiteCpp/SQLiteCpp.h"
 #include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <fstream>
 #include <iomanip>
+#include <nlohmann/json.hpp>
+#include <optional>
 #include <random>
 #include <sstream>
+#include <stdexcept>
+
+using ordered_json = nlohmann::ordered_json; // keeps EU5's own key order in playsets.json
 
 namespace
 {
@@ -58,6 +66,67 @@ void addModToPlayset(SQLite::Database& db, const std::string& modID, const std::
 	query.bind(1, playsetID);
 	query.bind(2, modID);
 	query.exec();
+}
+
+// EU5 refers to mods by absolute path with forward slashes and a trailing slash, in UTF-8.
+std::string eu5ModPath(const std::filesystem::path& modFolder)
+{
+	const auto u8Path = modFolder.generic_u8string();
+	std::string path(u8Path.begin(), u8Path.end());
+	if (!path.ends_with('/'))
+		path += '/';
+	return path;
+}
+
+bool isPlaysetNamed(const ordered_json& playset, const std::string& playsetName)
+{
+	return playset.is_object() && playset.contains("name") && playset["name"].is_string() && playset["name"].get<std::string>() == playsetName;
+}
+
+// The game writes isActive only on the playset it loads.
+bool isActivePlayset(const ordered_json& playset)
+{
+	return playset.is_object() && playset.contains("isActive") && playset["isActive"].is_boolean() && playset["isActive"].get<bool>();
+}
+
+// Whatever DLC the player had switched on stays on in our playset.
+std::optional<ordered_json> activePlaysetDLC(const ordered_json& playsets)
+{
+	for (const auto& playset: playsets)
+		if (isActivePlayset(playset) && playset.contains("DLC"))
+			return playset["DLC"];
+	return std::nullopt;
+}
+
+// Missing file: a fresh EU5 install that never opened its mod menu. Starts the file the way the game does.
+// Returns nullopt for a file we can't read or don't understand, so the player's playsets are never overwritten by our guess.
+std::optional<ordered_json> readPlaysets(const std::filesystem::path& playsetsPath)
+{
+	if (!commonItems::DoesFileExist(playsetsPath))
+		return ordered_json{{"file_version", "1.0.0"}, {"playsets", ordered_json::array()}};
+
+	std::ifstream stream(playsetsPath, std::ios::binary);
+	auto playsets = ordered_json::parse(stream, nullptr, false);
+	if (playsets.is_discarded() || !playsets.is_object() || !playsets.contains("playsets") || !playsets["playsets"].is_array())
+	{
+		Log(LogLevel::Error) << pathToUTF8(playsetsPath) << " is not a playset list we understand, leaving it alone.";
+		return std::nullopt;
+	}
+	return playsets;
+}
+
+// Through a temporary file, so a failed write never leaves the game with half a playsets.json.
+void writePlaysets(const std::filesystem::path& playsetsPath, const ordered_json& playsets)
+{
+	auto temporaryPath = playsetsPath;
+	temporaryPath += ".tmp";
+	{
+		std::ofstream stream(temporaryPath, std::ios::binary | std::ios::trunc);
+		stream << playsets.dump(1, '\t') << '\n'; // tabs, like the game, and no BOM.
+		if (!stream)
+			throw std::runtime_error("Could not write " + pathToUTF8(temporaryPath));
+	}
+	std::filesystem::rename(temporaryPath, playsetsPath);
 }
 } // namespace
 
@@ -138,6 +207,78 @@ bool PlaysetManager::registerPlayset(const std::filesystem::path& dbPath, const 
 	{
 		Log(LogLevel::Error) << e.what();
 		Log(LogLevel::Notice) << "Adding mod/playset to the launcher failed. You need to do it yourself.";
+		return false;
+	}
+}
+
+bool PlaysetManager::targetsEU5(const std::string& converterName, const std::string& targetGame)
+{
+	auto name = converterName;
+	std::ranges::transform(name, name.begin(), [](const unsigned char character) {
+		return static_cast<char>(std::tolower(character));
+	});
+	return name.ends_with("toeu5") || targetGame == "EU5GAME";
+}
+
+bool PlaysetManager::registerEU5Playset(const std::filesystem::path& playsetsPath,
+	 const std::string& playsetName,
+	 const InstalledMod& mod,
+	 const bool overwritePlayset)
+{
+	try
+	{
+		auto file = readPlaysets(playsetsPath);
+		if (!file)
+		{
+			Log(LogLevel::Notice) << "Adding mod/playset to the game failed. You need to do it yourself in the game's Mods & DLCs menu.";
+			return false;
+		}
+		auto& playsets = (*file)["playsets"];
+
+		if (std::ranges::any_of(playsets, [&playsetName](const ordered_json& playset) {
+				 return isPlaysetNamed(playset, playsetName);
+			 }))
+		{
+			if (!overwritePlayset)
+			{
+				Log(LogLevel::Notice) << "Playset " << playsetName
+											 << " already exists, select it in the game's Mods & DLCs menu and play. Have fun!  -- Paradox Game Converters Team";
+				return true;
+			}
+			Log(LogLevel::Info) << "Replacing previous playset " << playsetName << ".";
+		}
+
+		auto newPlayset = ordered_json::object();
+		newPlayset["name"] = playsetName;
+		newPlayset["isActive"] = true;
+		newPlayset["isAutomaticallySorted"] = true;
+		newPlayset["orderedListMods"] = ordered_json::array({{{"path", eu5ModPath(mod.modFolder)}, {"isEnabled", true}}});
+		if (const auto dlc = activePlaysetDLC(playsets); dlc)
+			newPlayset["DLC"] = *dlc;
+		else
+			Log(LogLevel::Debug) << "No active playset to take DLC choices from, the game will use its defaults.";
+
+		// Old playsets of the same name go, earlier duplicates included. Every other playset is kept, only switched off.
+		ordered_json keptPlaysets = ordered_json::array();
+		for (auto& playset: playsets)
+		{
+			if (isPlaysetNamed(playset, playsetName))
+				continue;
+			if (playset.is_object())
+				playset.erase("isActive");
+			keptPlaysets.push_back(std::move(playset));
+		}
+		keptPlaysets.push_back(std::move(newPlayset));
+		playsets = std::move(keptPlaysets);
+
+		writePlaysets(playsetsPath, *file);
+		Log(LogLevel::Notice) << "Playset " << playsetName << " created and made active. Start the game and play. Have fun! -- Paradox Game Converters Team";
+		return true;
+	}
+	catch (std::exception& e)
+	{
+		Log(LogLevel::Error) << e.what();
+		Log(LogLevel::Notice) << "Adding mod/playset to the game failed. Is the game still running? You need to do it yourself in the game's Mods & DLCs menu.";
 		return false;
 	}
 }

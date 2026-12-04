@@ -16,6 +16,15 @@ namespace PlaysetManager
 // Returns false (with the reason logged) if the database could not be updated; the mod itself is fine either way.
 bool registerPlayset(const std::filesystem::path& dbPath, const std::string& playsetName, const InstalledMod& mod, bool overwritePlayset);
 
+// EU5 has no launcher. The game keeps its playsets in Documents/.../Europa Universalis V/playsets.json and finds mods by folder.
+// Recognized by converter name (*ToEU5) or target game (EU5GAME).
+[[nodiscard]] bool targetsEU5(const std::string& converterName, const std::string& targetGame);
+
+// Adds a playset holding only our mod to EU5's playsets.json and makes it the active one. A playset of the same name is replaced
+// with overwritePlayset, left alone without it. DLC choices are copied from the playset that was active. A missing file is created;
+// an unreadable one is left untouched. Returns false (with the reason logged) if the playset could not be registered.
+bool registerEU5Playset(const std::filesystem::path& playsetsPath, const std::string& playsetName, const InstalledMod& mod, bool overwritePlayset);
+
 // Random version-4 uuid, the format launcher uses for its ids.
 [[nodiscard]] std::string generateUUID();
 
