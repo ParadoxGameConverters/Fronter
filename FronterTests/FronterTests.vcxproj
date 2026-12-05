@@ -87,6 +87,7 @@
     <ClCompile Include="WorkerThreadsTests\LaunchCommandTests.cpp" />
     <ClCompile Include="WorkerThreadsTests\LogTailTests.cpp" />
     <ClCompile Include="WorkerThreadsTests\ModInstallerTests.cpp" />
+    <ClCompile Include="WorkerThreadsTests\EU5PlaysetTests.cpp" />
     <ClCompile Include="WorkerThreadsTests\PlaysetManagerTests.cpp" />
   </ItemGroup>
   <ItemGroup>

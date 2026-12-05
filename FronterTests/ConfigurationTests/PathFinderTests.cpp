@@ -164,3 +164,38 @@ TEST(PathFinderTests, DocumentsFolderIsFound)
 {
 	EXPECT_FALSE(PathFinder::getUserDocumentsFolder().empty());
 }
+
+TEST(PathFinderTests, MissingModFolderIsMadeWhenTheGameDocumentsFolderExists)
+{
+	// EU5 doesn't make Documents/Paradox Interactive/Europa Universalis V/mod until a mod is installed.
+	const ScratchFolder scratch("PathFinderMakeModFolder");
+	scratch.makeFolder("documents/Paradox Interactive/Europa Universalis V");
+	const auto folder =
+		 makeFolder("name = targetGameModPath searchPathType = windowsUsersFolder searchPath = \"Paradox Interactive\\Europa Universalis V\\mod\"");
+
+	const auto resolved = PathFinder::resolveFolderPath(folder, scratch / "documents", noSteam);
+
+	EXPECT_TRUE(std::filesystem::is_directory(scratch / "documents/Paradox Interactive/Europa Universalis V/mod"));
+	EXPECT_EQ(std::filesystem::weakly_canonical(scratch / "documents/Paradox Interactive/Europa Universalis V/mod"),
+		 std::filesystem::weakly_canonical(resolved));
+}
+
+TEST(PathFinderTests, ModFolderIsNotMadeForAGameThatWasNeverStarted)
+{
+	const ScratchFolder scratch("PathFinderNoGameFolder");
+	scratch.makeFolder("documents");
+	const auto folder = makeFolder("name = targetGameModPath searchPathType = windowsUsersFolder searchPath = \"Paradox Interactive/Europa Universalis V/mod\"");
+
+	EXPECT_TRUE(PathFinder::resolveFolderPath(folder, scratch / "documents", noSteam).empty());
+	EXPECT_FALSE(std::filesystem::exists(scratch / "documents/Paradox Interactive"));
+}
+
+TEST(PathFinderTests, OnlyTheTargetModFolderIsEverMade)
+{
+	const ScratchFolder scratch("PathFinderOnlyModFolder");
+	scratch.makeFolder("documents/Paradox Interactive/Crusader Kings III");
+	const auto folder = makeFolder("name = CK3ModsDirectory searchPathType = windowsUsersFolder searchPath = \"Paradox Interactive/Crusader Kings III/mod\"");
+
+	EXPECT_TRUE(PathFinder::resolveFolderPath(folder, scratch / "documents", noSteam).empty());
+	EXPECT_FALSE(std::filesystem::exists(scratch / "documents/Paradox Interactive/Crusader Kings III/mod"));
+}
