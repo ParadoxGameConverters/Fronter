@@ -25,7 +25,7 @@ class MainFrame final: public wxFrame
 
 	void OnLanguageChange(wxCommandEvent& event);
 	void OnCheckForUpdates(wxCommandEvent& event);
-	void checkForUpdates(bool quietIfNone);
+	void checkForUpdates(bool quiet);
 
 	static constexpr int languageMenuBaseID = wxID_HIGHEST + 100;
 
@@ -33,6 +33,8 @@ class MainFrame final: public wxFrame
 	void OnExit(wxCommandEvent& event);
 	void OnClose(wxCloseEvent& event);
 	void openReleasePages() const;
+	void openGitHubReleasePage() const;
+	void showUpdateButton();
 	void OnAbout(wxCommandEvent& event);
 	void OnSupportUs(wxCommandEvent& event);
 	void OnProgressMessage(wxCommandEvent& event);
@@ -41,6 +43,7 @@ class MainFrame final: public wxFrame
 	void OnUpdateMods(wxCommandEvent& event);
 
 	LogWindow* logWindow = nullptr;
+	wxButton* updateButton = nullptr;
 	wxNotebook* notebook = nullptr;
 	ModsTab* modsTab = nullptr;
 	OptionsTab* optionsTab = nullptr;

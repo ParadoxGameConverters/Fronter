@@ -3,7 +3,6 @@
 
 
 
-#include "UpdateInfo.h"
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -18,8 +17,5 @@
 // If they differ, GitHub tells us whether ours is actually older.
 // No local commit id (dev build) or no network means no update.
 bool isUpdateAvailable(const std::filesystem::path& commitIdFilePath, const std::string& commitIdURL, const std::string& converterName);
-
-// Latest GitHub release of ParadoxGameConverters/<converterName>. Empty info if it can't be fetched.
-UpdateInfo getLatestReleaseInfo(const std::string& converterName);
 
 #endif // UPDATE_CHECKER_H
