@@ -96,6 +96,12 @@ bool isNewerCommit(const std::string& localCommitId, const std::string& remoteCo
 	return stripWhitespace(localCommitId) != remote;
 }
 
+bool isBehindRelease(const std::string& jsonResponse)
+{
+	const auto status = getStringField(json::parse(jsonResponse, nullptr, false), "status");
+	return status != "ahead" && status != "identical" && status != "diverged" && status != "404";
+}
+
 std::wstring getUpdateMessageBody(const std::wstring& baseBody, const UpdateInfo& updateInfo)
 {
 	auto body = baseBody;

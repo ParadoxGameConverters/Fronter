@@ -38,6 +38,10 @@ constexpr auto nativeAssetPlatform = AssetPlatform::Linux;
 // An empty remote id means we couldn't learn anything, which is not a reason to bother the user.
 [[nodiscard]] bool isNewerCommit(const std::string& localCommitId, const std::string& remoteCommitId);
 
+// Reads GitHub's comparison of the released commit with ours. Builds that are ahead of the release, off on their own branch,
+// or unknown to GitHub (404) are not outdated. If GitHub doesn't give a usable answer (rate limit...), we assume we're behind.
+[[nodiscard]] bool isBehindRelease(const std::string& jsonResponse);
+
 // Message box body: localized intro, version and release notes.
 [[nodiscard]] std::wstring getUpdateMessageBody(const std::wstring& baseBody, const UpdateInfo& updateInfo);
 

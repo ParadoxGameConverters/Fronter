@@ -140,7 +140,7 @@ void MainFrame::OnCheckForUpdates(wxCommandEvent& WXUNUSED(event))
 void MainFrame::checkForUpdates(const bool quietIfNone)
 {
 	wxBusyCursor busy;
-	if (isUpdateAvailable("commit_id.txt", configuration->getPagesCommitIdUrl()))
+	if (isUpdateAvailable("commit_id.txt", configuration->getPagesCommitIdUrl(), configuration->getName()))
 	{
 		const auto info = getLatestReleaseInfo(configuration->getName());
 		const auto msgBody = getUpdateMessageBody(tr("NEWVERSIONBODY"), info);

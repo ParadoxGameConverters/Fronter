@@ -4,6 +4,7 @@
 #include <curl/curl.h>
 #include <fstream>
 #include <mutex>
+#include <sstream>
 
 
 
@@ -26,7 +27,7 @@ void initializeCurl()
 }
 } // namespace
 
-std::optional<std::string> fetchURL(const std::string& url)
+std::optional<std::string> fetchURL(const std::string& url, const bool keepErrorPages)
 {
 	if (url.empty())
 		return std::nullopt;
@@ -45,7 +46,7 @@ std::optional<std::string> fetchURL(const std::string& url)
 	curl_easy_setopt(conn, CURLOPT_URL, url.c_str());
 	curl_easy_setopt(conn, CURLOPT_USERAGENT, "ParadoxGameConverters");
 	curl_easy_setopt(conn, CURLOPT_FOLLOWLOCATION, 1L);
-	curl_easy_setopt(conn, CURLOPT_FAILONERROR, 1L); // a 404 page is not a commit id.
+	curl_easy_setopt(conn, CURLOPT_FAILONERROR, keepErrorPages ? 0L : 1L); // a 404 page is not a commit id.
 	curl_easy_setopt(conn, CURLOPT_CONNECTTIMEOUT, 5L);
 	curl_easy_setopt(conn, CURLOPT_TIMEOUT, 15L);
 	curl_easy_setopt(conn, CURLOPT_WRITEFUNCTION, writer);
@@ -67,7 +68,7 @@ std::optional<std::string> fetchURL(const std::string& url)
 	return buffer;
 }
 
-bool isUpdateAvailable(const std::filesystem::path& commitIdFilePath, const std::string& commitIdURL)
+bool isUpdateAvailable(const std::filesystem::path& commitIdFilePath, const std::string& commitIdURL, const std::string& converterName)
 {
 	if (!commonItems::DoesFileExist(commitIdFilePath))
 		return false;
@@ -83,7 +84,16 @@ bool isUpdateAvailable(const std::filesystem::path& commitIdFilePath, const std:
 	if (!latestReleaseCommitId)
 		return false;
 
-	return isNewerCommit(localCommitId, *latestReleaseCommitId);
+	if (!isNewerCommit(localCommitId, *latestReleaseCommitId))
+		return false;
+
+	// Commits differ, but ours may be the newer one.
+	std::string releaseCommitId;
+	std::istringstream(*latestReleaseCommitId) >> releaseCommitId;
+	// The second page skips the list of changed files, which can be huge.
+	const auto compareURL = "https://api.github.com/repos/ParadoxGameConverters/" + converterName + "/compare/" + releaseCommitId + "..." + localCommitId;
+	const auto comparison = fetchURL(compareURL + "?per_page=1&page=2", true);
+	return !comparison || isBehindRelease(*comparison);
 }
 
 UpdateInfo getLatestReleaseInfo(const std::string& converterName)
