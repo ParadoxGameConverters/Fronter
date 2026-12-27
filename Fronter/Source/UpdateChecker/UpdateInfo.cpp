@@ -1,5 +1,6 @@
 #include "UpdateInfo.h"
 #include "Log.h"
+#include "OSCompatibilityLayer.h"
 #include <algorithm>
 #include <cctype>
 #include <nlohmann/json.hpp>
@@ -27,6 +28,23 @@ std::string getStringField(const json& object, const std::string& field)
 }
 } // namespace
 
+UpdateInfo parseReleaseInfo(const std::string& jsonResponse)
+{
+	UpdateInfo info;
+	const auto releaseJson = json::parse(jsonResponse, nullptr, false);
+	if (releaseJson.is_discarded() || !releaseJson.is_object())
+	{
+		Log(LogLevel::Warning) << "Could not read release information from GitHub.";
+		return info;
+	}
+
+	info.description = getStringField(releaseJson, "body");
+	info.version = getStringField(releaseJson, "name");
+	if (info.version.empty())
+		info.version = getStringField(releaseJson, "tag_name");
+	return info;
+}
+
 bool isNewerCommit(const std::string& localCommitId, const std::string& remoteCommitId)
 {
 	const auto remote = stripWhitespace(remoteCommitId);
@@ -47,4 +65,14 @@ bool isBehindRelease(const std::string& jsonResponse)
 {
 	const auto status = getStringField(json::parse(jsonResponse, nullptr, false), "status");
 	return status != "ahead" && status != "identical" && status != "diverged" && status != "404";
+}
+
+std::wstring getUpdateMessageBody(const std::wstring& baseBody, const UpdateInfo& updateInfo)
+{
+	auto body = baseBody;
+	body.append(L"\n\n");
+	body.append(commonItems::convertUTF8ToUTF16("Version: " + updateInfo.version));
+	body.append(L"\n\n");
+	body.append(commonItems::convertUTF8ToUTF16(updateInfo.description));
+	return body;
 }

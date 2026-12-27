@@ -1,6 +1,35 @@
 #include "UpdateChecker/UpdateInfo.h"
 #include "gtest/gtest.h"
 
+TEST(UpdateInfoTests, ReleaseNameAndNotesAreRead)
+{
+	const auto info = parseReleaseInfo(R"({"name": "1.2.0 \"Gradis\"", "tag_name": "1.2.0", "body": "Fixed things."})");
+
+	EXPECT_EQ("1.2.0 \"Gradis\"", info.version);
+	EXPECT_EQ("Fixed things.", info.description);
+}
+
+TEST(UpdateInfoTests, UnnamedReleaseFallsBackToItsTag)
+{
+	EXPECT_EQ("1.2.0", parseReleaseInfo(R"({"name": null, "tag_name": "1.2.0"})").version);
+}
+
+TEST(UpdateInfoTests, OddFieldsDoNotBreakParsing)
+{
+	// GitHub sends null bodies for releases without notes; used to throw and lose the whole release.
+	const auto info = parseReleaseInfo(R"({"name": "1.0", "body": null})");
+
+	EXPECT_EQ("1.0", info.version);
+	EXPECT_TRUE(info.description.empty());
+}
+
+TEST(UpdateInfoTests, BrokenJsonGivesEmptyInfo)
+{
+	EXPECT_TRUE(parseReleaseInfo("<html>rate limited</html>").version.empty());
+	EXPECT_TRUE(parseReleaseInfo("[1, 2, 3]").version.empty());
+	EXPECT_TRUE(parseReleaseInfo("").version.empty());
+}
+
 TEST(UpdateInfoTests, DifferentCommitMeansUpdate)
 {
 	EXPECT_TRUE(isNewerCommit("0f1e2d3c", "a1b2c3d4"));
@@ -41,4 +70,13 @@ TEST(UpdateInfoTests, UnusableComparisonMeansBehindRelease)
 	EXPECT_TRUE(isBehindRelease(R"({"message": "API rate limit exceeded"})"));
 	EXPECT_TRUE(isBehindRelease("<html>bad gateway</html>"));
 	EXPECT_TRUE(isBehindRelease(""));
+}
+
+TEST(UpdateInfoTests, MessageBodyShowsVersionAndNotes)
+{
+	UpdateInfo info;
+	info.version = "1.2.0";
+	info.description = "Fixed \xC5\xBEupanije.";
+
+	EXPECT_EQ(L"New version!\n\nVersion: 1.2.0\n\nFixed \u017Eupanije.", getUpdateMessageBody(L"New version!", info));
 }

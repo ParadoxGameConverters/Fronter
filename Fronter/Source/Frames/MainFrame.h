@@ -35,6 +35,7 @@ class MainFrame final: public wxFrame
 	void openReleasePages() const;
 	void openGitHubReleasePage() const;
 	void showUpdateButton();
+	void OnReadUpdateDescription(wxCommandEvent& event);
 	void OnAbout(wxCommandEvent& event);
 	void OnSupportUs(wxCommandEvent& event);
 	void OnProgressMessage(wxCommandEvent& event);

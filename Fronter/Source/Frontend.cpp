@@ -24,14 +24,12 @@ bool Frontend::OnInit()
 		frame->SetIcon(wxIcon(wxT("converter.ico"), wxBITMAP_TYPE_ICO, 16, 16));
 
 	auto* menuFile = new wxMenu;
-	if (configuration->getEnableUpdateChecker())
-		menuFile->Append(wxID_REFRESH, tr("CHECKFORUPDATES"));
 	menuFile->Append(wxID_EXIT, tr("EXIT"));
 	auto* menuHelp = new wxMenu;
 	menuHelp->Append(wxID_ABOUT, tr("ABOUT"));
 	menuHelp->Append(wxID_NETWORK, tr("SUPPORT_US"));
 	auto* menuBar = new wxMenuBar;
-	menuBar->Append(menuFile, "&" + tr("MENUCONVERTER"));
+	menuBar->Append(menuFile, "&" + tr("MENUFILE"));
 	auto* menuLanguages = new wxMenu;
 
 	// Language items live above wx's own ids so they can't collide with stock menu items.
@@ -46,6 +44,13 @@ bool Frontend::OnInit()
 
 	menuBar->Append(menuLanguages, "&" + tr("LANGUAGE"));
 	menuBar->Append(menuHelp, "&" + tr("MENUPGCG"));
+	if (configuration->getEnableUpdateChecker())
+	{
+		auto* menuUpdates = new wxMenu;
+		menuUpdates->Append(wxID_REFRESH, tr("CHECKFORUPDATES"));
+		menuUpdates->Append(wxID_INFO, tr("READUPDATEDESCRIPTION"));
+		menuBar->Append(menuUpdates, "&" + tr("MENUUPDATES"));
+	}
 
 	frame->SetMenuBar(menuBar);
 	frame->CreateStatusBar();

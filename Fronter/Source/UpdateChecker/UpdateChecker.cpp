@@ -1,7 +1,6 @@
 #include "UpdateChecker.h"
 #include "Log.h"
 #include "OSCompatibilityLayer.h"
-#include "UpdateInfo.h"
 #include <curl/curl.h>
 #include <fstream>
 #include <mutex>
@@ -95,4 +94,12 @@ bool isUpdateAvailable(const std::filesystem::path& commitIdFilePath, const std:
 	const auto compareURL = "https://api.github.com/repos/ParadoxGameConverters/" + converterName + "/compare/" + releaseCommitId + "..." + localCommitId;
 	const auto comparison = fetchURL(compareURL + "?per_page=1&page=2", true);
 	return !comparison || isBehindRelease(*comparison);
+}
+
+UpdateInfo getLatestReleaseInfo(const std::string& converterName)
+{
+	const auto jsonResponse = fetchURL("https://api.github.com/repos/ParadoxGameConverters/" + converterName + "/releases/latest");
+	if (!jsonResponse)
+		return {};
+	return parseReleaseInfo(*jsonResponse);
 }

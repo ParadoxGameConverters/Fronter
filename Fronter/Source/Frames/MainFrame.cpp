@@ -13,6 +13,7 @@
 MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& size): wxFrame(nullptr, wxID_ANY, title, pos, size)
 {
 	Bind(wxEVT_MENU, &MainFrame::OnCheckForUpdates, this, wxID_REFRESH);
+	Bind(wxEVT_MENU, &MainFrame::OnReadUpdateDescription, this, wxID_INFO);
 	Bind(wxEVT_MENU, &MainFrame::OnExit, this, wxID_EXIT);
 	Bind(wxEVT_CLOSE_WINDOW, &MainFrame::OnClose, this);
 	Bind(wxEVT_MENU, &MainFrame::OnAbout, this, wxID_ABOUT);
@@ -153,6 +154,16 @@ void MainFrame::checkForUpdates(const bool quiet)
 	}
 }
 
+void MainFrame::OnReadUpdateDescription(wxCommandEvent& WXUNUSED(event))
+{
+	wxBusyCursor busy;
+	const auto info = getLatestReleaseInfo(configuration->getName());
+	if (info.version.empty())
+		wxMessageBox(tr("NOUPDATEDESCRIPTION"), tr("READUPDATEDESCRIPTION"), wxOK | wxICON_WARNING, this);
+	else if (wxMessageBox(getUpdateMessageBody(tr("UPDATEDESCRIPTIONBODY"), info), tr("READUPDATEDESCRIPTION"), wxYES_NO | wxICON_INFORMATION, this) == wxYES)
+		openGitHubReleasePage();
+}
+
 void MainFrame::showUpdateButton()
 {
 	auto* statusBar = GetStatusBar();
@@ -163,6 +174,7 @@ void MainFrame::showUpdateButton()
 	updateButton->SetBitmap(wxArtProvider::GetBitmap(wxART_GO_DOWN, wxART_BUTTON, FromDIP(wxSize(16, 16))));
 	updateButton->SetBackgroundColour(statusBar->GetBackgroundColour());
 	updateButton->SetForegroundColour(statusBar->GetForegroundColour());
+	updateButton->SetCursor(wxCursor(wxCURSOR_HAND));
 	updateButton->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
 		openGitHubReleasePage();
 	});
