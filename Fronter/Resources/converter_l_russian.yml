@@ -4,7 +4,7 @@ l_russian:
   EXIT: "Выход"
   ABOUT: "О нас"
   SUPPORT_US: "Поддержите нас на Patreon"
-  MENUCONVERTER: "Конвертер"
+  MENUFILE: "Файл"
   MENUPGCG: "Группа PGC"
   FOOTER: "Группа конвертеров игр Paradox"
   ABOUTBODY: "Copyright (c) 2023 Группа конвертеров игр Paradox (The Paradox Game Converter Group)\n\nЭтот конвертер, как и все остальные, бесплатный и доступен в нашем репозитории Github.\n\nGithub. Форумы. Вики-страницы. Steam. Если вам нужно найти нас, сообщить об ошибках, предложить фичи или хотите принять участие в разработке, мы здесь."

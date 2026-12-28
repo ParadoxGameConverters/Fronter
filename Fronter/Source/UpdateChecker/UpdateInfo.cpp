@@ -26,23 +26,9 @@ std::string getStringField(const json& object, const std::string& field)
 		return {};
 	return itr->get<std::string>();
 }
-
-std::string assetSuffix(const AssetPlatform platform)
-{
-	switch (platform)
-	{
-		case AssetPlatform::Windows:
-			return "-win-x64.exe";
-		case AssetPlatform::OSX:
-			return "-osx-x64.zip";
-		case AssetPlatform::Linux:
-		default:
-			return "-linux-x64.zip";
-	}
-}
 } // namespace
 
-UpdateInfo parseReleaseInfo(const std::string& jsonResponse, const AssetPlatform platform)
+UpdateInfo parseReleaseInfo(const std::string& jsonResponse)
 {
 	UpdateInfo info;
 	const auto releaseJson = json::parse(jsonResponse, nullptr, false);
@@ -56,27 +42,6 @@ UpdateInfo parseReleaseInfo(const std::string& jsonResponse, const AssetPlatform
 	info.version = getStringField(releaseJson, "name");
 	if (info.version.empty())
 		info.version = getStringField(releaseJson, "tag_name");
-
-	const auto suffix = assetSuffix(platform);
-	if (const auto assets = releaseJson.find("assets"); assets != releaseJson.end() && assets->is_array())
-	{
-		for (const auto& asset: *assets)
-		{
-			auto assetName = getStringField(asset, "name");
-			std::ranges::transform(assetName, assetName.begin(), [](const unsigned char c) {
-				return static_cast<char>(std::tolower(c));
-			});
-			const auto downloadURL = getStringField(asset, "browser_download_url");
-			if (assetName.ends_with(suffix) && !downloadURL.empty())
-			{
-				info.zipURL = downloadURL;
-				break;
-			}
-		}
-	}
-
-	if (!info.zipURL)
-		Log(LogLevel::Warning) << "Release " << info.version << " doesn't have a " << suffix << " asset.";
 	return info;
 }
 
@@ -94,6 +59,12 @@ bool isNewerCommit(const std::string& localCommitId, const std::string& remoteCo
 		return false;
 	}
 	return stripWhitespace(localCommitId) != remote;
+}
+
+bool isBehindRelease(const std::string& jsonResponse)
+{
+	const auto status = getStringField(json::parse(jsonResponse, nullptr, false), "status");
+	return status != "ahead" && status != "identical" && status != "diverged" && status != "404";
 }
 
 std::wstring getUpdateMessageBody(const std::wstring& baseBody, const UpdateInfo& updateInfo)

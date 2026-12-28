@@ -6,12 +6,14 @@
 #include "Tabs/OptionsTab.h"
 #include "Tabs/PathsTab.h"
 #include "wx/splitter.h"
+#include <wx/artprov.h>
 #define tr localization->translate
 
 
 MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& size): wxFrame(nullptr, wxID_ANY, title, pos, size)
 {
 	Bind(wxEVT_MENU, &MainFrame::OnCheckForUpdates, this, wxID_REFRESH);
+	Bind(wxEVT_MENU, &MainFrame::OnReadUpdateDescription, this, wxID_INFO);
 	Bind(wxEVT_MENU, &MainFrame::OnExit, this, wxID_EXIT);
 	Bind(wxEVT_CLOSE_WINDOW, &MainFrame::OnClose, this);
 	Bind(wxEVT_MENU, &MainFrame::OnAbout, this, wxID_ABOUT);
@@ -137,33 +139,71 @@ void MainFrame::OnCheckForUpdates(wxCommandEvent& WXUNUSED(event))
 	checkForUpdates(false);
 }
 
-void MainFrame::checkForUpdates(const bool quietIfNone)
+void MainFrame::checkForUpdates(const bool quiet)
 {
 	wxBusyCursor busy;
-	if (isUpdateAvailable("commit_id.txt", configuration->getPagesCommitIdUrl()))
+	if (isUpdateAvailable("commit_id.txt", configuration->getPagesCommitIdUrl(), configuration->getName()))
 	{
-		const auto info = getLatestReleaseInfo(configuration->getName());
-		const auto msgBody = getUpdateMessageBody(tr("NEWVERSIONBODY"), info);
-		if (wxMessageBox(msgBody, tr("NEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION, this) == wxYES)
-		{
-			if (info.zipURL)
-				wxLaunchDefaultBrowser(*info.zipURL);
-			else
-				openReleasePages();
-		}
+		showUpdateButton();
+		if (!quiet && wxMessageBox(tr("NEWVERSIONBODY"), tr("NEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION, this) == wxYES)
+			openGitHubReleasePage();
 	}
-	else if (!quietIfNone && wxMessageBox(tr("NONEWVERSIONBODY"), tr("NONEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION, this) == wxYES)
+	else if (!quiet && wxMessageBox(tr("NONEWVERSIONBODY"), tr("NONEWVERSIONTITLE"), wxYES_NO | wxICON_INFORMATION, this) == wxYES)
 	{
 		openReleasePages();
 	}
+}
+
+void MainFrame::OnReadUpdateDescription(wxCommandEvent& WXUNUSED(event))
+{
+	wxBusyCursor busy;
+	const auto info = getLatestReleaseInfo(configuration->getName());
+	if (info.version.empty())
+		wxMessageBox(tr("NOUPDATEDESCRIPTION"), tr("READUPDATEDESCRIPTION"), wxOK | wxICON_WARNING, this);
+	else if (wxMessageBox(getUpdateMessageBody(tr("UPDATEDESCRIPTIONBODY"), info), tr("READUPDATEDESCRIPTION"), wxYES_NO | wxICON_INFORMATION, this) == wxYES)
+		openGitHubReleasePage();
+}
+
+void MainFrame::showUpdateButton()
+{
+	auto* statusBar = GetStatusBar();
+	if (updateButton || !statusBar)
+		return;
+
+	updateButton = new wxButton(statusBar, wxID_ANY, tr("NEWVERSIONTITLE"), wxDefaultPosition, wxDefaultSize, wxBORDER_NONE | wxBU_EXACTFIT);
+	updateButton->SetBitmap(wxArtProvider::GetBitmap(wxART_GO_DOWN, wxART_BUTTON, FromDIP(wxSize(16, 16))));
+	updateButton->SetBackgroundColour(statusBar->GetBackgroundColour());
+	updateButton->SetForegroundColour(statusBar->GetForegroundColour());
+	updateButton->SetCursor(wxCursor(wxCURSOR_HAND));
+	updateButton->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+		openGitHubReleasePage();
+	});
+
+	const int fieldWidths[] = {-1, updateButton->GetBestSize().GetWidth()};
+	statusBar->SetFieldsCount(2, fieldWidths);
+	const auto placeButton = [this, statusBar] {
+		wxRect field;
+		if (statusBar->GetFieldRect(1, field))
+			updateButton->SetSize(field);
+	};
+	statusBar->Bind(wxEVT_SIZE, [placeButton](wxSizeEvent& event) {
+		placeButton();
+		event.Skip();
+	});
+	placeButton();
+}
+
+void MainFrame::openGitHubReleasePage() const
+{
+	if (!configuration->getLatestGitHubConverterReleaseUrl().empty())
+		wxLaunchDefaultBrowser(configuration->getLatestGitHubConverterReleaseUrl());
 }
 
 void MainFrame::openReleasePages() const
 {
 	if (!configuration->getConverterReleaseForumThread().empty())
 		wxLaunchDefaultBrowser(configuration->getConverterReleaseForumThread());
-	if (!configuration->getLatestGitHubConverterReleaseUrl().empty())
-		wxLaunchDefaultBrowser(configuration->getLatestGitHubConverterReleaseUrl());
+	openGitHubReleasePage();
 }
 
 void MainFrame::OnLanguageChange(wxCommandEvent& event)
